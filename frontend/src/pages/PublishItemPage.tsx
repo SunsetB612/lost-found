@@ -16,6 +16,7 @@ import {
 import type { UploadFile } from 'antd'
 import dayjs from 'dayjs'
 import { useSearchParams } from 'react-router-dom'
+import PageHeading from '../components/PageHeading'
 
 const categoryOptions = [
   { value: 'ELECTRONICS', label: '电子设备' },
@@ -63,21 +64,31 @@ function PublishItemPage() {
     Form.useWatch<UploadFile[]>('images', form) ?? []
 
   return (
-    <Card className="publish-card">
-      <Form
-        form={form}
-        initialValues={{ type: initialType, images: [] }}
-        layout="vertical"
-        onFinish={() =>
-          message.info('发布接口将在物品模块阶段接入')
-        }
-      >
+    <div className="publish-page">
+      <PageHeading
+        description="公开信息用于检索和匹配；只有真实失主知道的细节应放入认领验证问题。"
+        title={itemType === 'LOST' ? '发布遗失信息' : '发布招领信息'}
+      />
+      <Card className="publish-card">
+        <Form
+          form={form}
+          initialValues={{ type: initialType, images: [] }}
+          layout="vertical"
+          onFinish={() =>
+            message.info('发布接口将在物品模块阶段接入')
+          }
+        >
         <Form.Item label="信息类型" name="type">
           <Radio.Group buttonStyle="solid">
             <Radio.Button value="LOST">我丢了东西</Radio.Button>
             <Radio.Button value="FOUND">我捡到了东西</Radio.Button>
           </Radio.Group>
         </Form.Item>
+
+        <div className="form-section-heading">
+          <h2>公开信息</h2>
+          <p>以下内容会用于列表展示、搜索和匹配。</p>
+        </div>
 
         <Row gutter={18}>
           <Col md={16} xs={24}>
@@ -184,6 +195,9 @@ function PublishItemPage() {
             style={{ marginBottom: 24 }}
             type="inner"
           >
+            <p className="privacy-hint">
+              这些问题只在用户申请认领时展示，不会出现在公开详情页。
+            </p>
             <Form.List initialValue={[{}]} name="questions">
               {(fields, { add, remove }) => (
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
@@ -223,10 +237,11 @@ function PublishItemPage() {
         )}
 
         <Button block size="large" type="primary" htmlType="submit">
-          发布信息
+          {itemType === 'LOST' ? '发布遗失信息' : '发布招领信息'}
         </Button>
-      </Form>
-    </Card>
+        </Form>
+      </Card>
+    </div>
   )
 }
 
