@@ -28,13 +28,18 @@ public class User extends BaseEntity {
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
-    @Column(nullable = false, length = 50)
-    private String nickname;
-
     @Column(name = "avatar_url", length = 500)
     private String avatarUrl;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
+
+    public static User create(String username, String passwordHash) {
+        User user = new User();
+        user.username = username;
+        user.passwordHash = passwordHash;
+        user.status = UserStatus.ACTIVE;
+        return user;
+    }
 }
