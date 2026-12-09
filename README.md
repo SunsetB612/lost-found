@@ -59,3 +59,23 @@ npm run dev
 React:  http://localhost:5173
 Spring: http://localhost:8080
 ```
+
+## 当前进度
+
+- 7 张 MySQL 表和 JPA 实体
+- 7 个 Spring Data JPA Repository
+- React 页面结构、路由和 Vite API 代理
+- Spring Security Session 登录
+- BCrypt 密码加密
+- 注册、登录、当前用户、退出接口
+- 前端登录状态、登录保护和退出菜单
+- 登录认证集成测试
+
+## 认证接口
+
+```text
+POST /api/auth/register
+POST /api/auth/login
+GET  /api/auth/me
+POST /api/auth/logout
+```

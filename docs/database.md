@@ -24,7 +24,6 @@ item_matches 1 ── N messages
 | id | BIGINT | 用户 ID，主键 |
 | username | VARCHAR(50) | 登录名，唯一 |
 | password_hash | VARCHAR(100) | 加密后的密码 |
-| nickname | VARCHAR(50) | 昵称 |
 | avatar_url | VARCHAR(500) | 头像地址，可空 |
 | status | VARCHAR(20) | 用户状态 |
 | created_at | DATETIME | 创建时间 |
