@@ -5,6 +5,7 @@ import zhCN from 'antd/locale/zh_CN'
 import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
+import { AuthProvider } from './auth'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -12,9 +13,16 @@ createRoot(document.getElementById('root')!).render(
       locale={zhCN}
       theme={{
         token: {
-          colorPrimary: '#2563eb',
-          colorInfo: '#2563eb',
-          borderRadius: 12,
+          colorPrimary: '#409eff',
+          colorInfo: '#409eff',
+          colorText: '#303133',
+          colorTextSecondary: '#606266',
+          colorBorder: '#dcdfe6',
+          colorBgLayout: '#f5f7fa',
+          borderRadius: 4,
+          borderRadiusLG: 8,
+          controlHeight: 34,
+          fontSize: 14,
           fontFamily:
             '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
         },
@@ -22,7 +30,9 @@ createRoot(document.getElementById('root')!).render(
     >
       <AntApp>
         <BrowserRouter>
-          <App />
+          <AuthProvider>
+            <App />
+          </AuthProvider>
         </BrowserRouter>
       </AntApp>
     </ConfigProvider>

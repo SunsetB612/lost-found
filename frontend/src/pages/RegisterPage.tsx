@@ -1,11 +1,39 @@
-import { LockOutlined, SmileOutlined, UserOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Card, Form, Input, Typography } from 'antd'
-import { Link } from 'react-router-dom'
+import { LockOutlined, UserOutlined } from '@ant-design/icons'
+import { Alert, Button, Card, Form, Input, Typography } from 'antd'
+import { useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { getApiErrorMessage } from '../api/client'
+import { useAuth } from '../auth-context'
 
 const { Paragraph, Title } = Typography
 
+interface RegisterValues {
+  username: string
+  password: string
+}
+
 function RegisterPage() {
-  const { message } = App.useApp()
+  const { user, register } = useAuth()
+  const navigate = useNavigate()
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  if (user) {
+    return <Navigate replace to="/" />
+  }
+
+  const handleSubmit = async (values: RegisterValues) => {
+    setError(null)
+    setSubmitting(true)
+    try {
+      await register(values)
+      navigate('/', { replace: true })
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, '注册失败，请稍后重试'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <div className="auth-page">
@@ -16,29 +44,30 @@ function RegisterPage() {
         <Paragraph className="auth-subtitle">
           一个账号既可以发布失物，也可以发布招领
         </Paragraph>
-        <Alert
-          showIcon
-          message="注册接口将在下一阶段接入"
-          style={{ marginBottom: 20 }}
-          type="info"
-        />
-        <Form
-          layout="vertical"
-          onFinish={() => message.success('注册表单校验通过')}
-        >
+        {error && (
+          <Alert
+            closable
+            message={error}
+            onClose={() => setError(null)}
+            showIcon
+            style={{ marginBottom: 20 }}
+            type="error"
+          />
+        )}
+        <Form layout="vertical" onFinish={handleSubmit}>
           <Form.Item
             label="用户名"
             name="username"
-            rules={[{ required: true, message: '请输入用户名' }]}
+            rules={[
+              { required: true, message: '请输入用户名' },
+              { min: 3, message: '用户名至少 3 位' },
+              {
+                pattern: /^[A-Za-z0-9_]+$/,
+                message: '只能包含字母、数字和下划线',
+              },
+            ]}
           >
             <Input prefix={<UserOutlined />} placeholder="设置登录用户名" />
-          </Form.Item>
-          <Form.Item
-            label="昵称"
-            name="nickname"
-            rules={[{ required: true, message: '请输入昵称' }]}
-          >
-            <Input prefix={<SmileOutlined />} placeholder="其他人看到的名字" />
           </Form.Item>
           <Form.Item
             label="密码"
@@ -53,8 +82,14 @@ function RegisterPage() {
               placeholder="至少 6 位"
             />
           </Form.Item>
-          <Button block htmlType="submit" size="large" type="primary">
-            注册
+          <Button
+            block
+            htmlType="submit"
+            loading={submitting}
+            size="large"
+            type="primary"
+          >
+            注册并登录
           </Button>
         </Form>
         <Paragraph style={{ margin: '18px 0 0', textAlign: 'center' }}>

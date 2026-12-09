@@ -8,6 +8,13 @@ export type ClaimStatus =
   | 'REJECTED'
   | 'CANCELLED'
 
+export interface User {
+  id: number
+  username: string
+  avatarUrl?: string
+  status: 'ACTIVE' | 'DISABLED'
+}
+
 export interface ItemSummary {
   id: number
   title: string
