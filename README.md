@@ -1,1 +1,61 @@
-# lost-found
+# Lost & Found
+
+校园失物智能匹配平台。用户可以发布丢失或捡到的物品，系统根据类别、颜色、地点、时间和描述生成可解释的匹配结果，并通过认领验证问题确认物品归属。
+
+## 技术栈
+
+- Java 17、Spring Boot 4、Spring Data JPA
+- MySQL 8
+- React 19、TypeScript、Vite
+- Ant Design、Axios、React Router
+- Lombok
+
+## 项目结构
+
+```text
+lost-found/
+├── docs/                 数据库与业务文档
+├── frontend/             React 前端
+├── src/main/java/        Spring Boot 后端
+├── src/main/resources/   后端配置
+└── pom.xml
+```
+
+## 本地运行
+
+1. 创建 MySQL 数据库：
+
+```sql
+CREATE DATABASE lost_found
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+```
+
+2. 根据 `.env.example` 创建本地 `.env`，填写数据库账号和密码。
+
+3. 启动后端：
+
+```bash
+./mvnw spring-boot:run
+```
+
+Windows CMD 或 PowerShell：
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+4. 启动前端：
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+访问：
+
+```text
+React:  http://localhost:5173
+Spring: http://localhost:8080
+```
