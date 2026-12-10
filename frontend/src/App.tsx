@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 import ClaimDetailPage from './pages/ClaimDetailPage'
-import ClaimsPage from './pages/ClaimsPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import MessagesPage from './pages/MessagesPage'
@@ -27,9 +26,12 @@ function App() {
           />
           <Route
             path="claims/received"
-            element={<ClaimsPage mode="received" />}
+            element={<Navigate replace to="/profile" />}
           />
-          <Route path="claims/mine" element={<ClaimsPage mode="mine" />} />
+          <Route
+            path="claims/mine"
+            element={<Navigate replace to="/profile" />}
+          />
           <Route path="claims/:id" element={<ClaimDetailPage />} />
           <Route path="messages" element={<MessagesPage />} />
           <Route

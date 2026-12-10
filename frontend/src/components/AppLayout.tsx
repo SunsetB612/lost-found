@@ -1,5 +1,6 @@
 import {
   HomeOutlined,
+  MessageOutlined,
   PlusOutlined,
 } from '@ant-design/icons'
 import {
@@ -9,7 +10,6 @@ import {
   Dropdown,
   Layout,
   Menu,
-  Space,
   Spin,
 } from 'antd'
 import type { MenuProps } from 'antd'
@@ -73,19 +73,6 @@ function AppLayout() {
   }, [user, location.pathname])
 
   const userMenuItems: MenuProps['items'] = [
-    { key: '/claims/mine', label: '我的认领' },
-    { key: '/claims/received', label: '收到的申请' },
-    {
-      key: '/messages',
-      label: (
-        <span className="menu-message-label">
-          消息中心
-          {user && unreadCount > 0 && (
-            <Badge count={unreadCount} overflowCount={99} size="small" />
-          )}
-        </span>
-      ),
-    },
     { key: '/profile', label: '个人中心' },
     { type: 'divider' },
     { key: 'logout', danger: true, label: '退出登录' },
@@ -122,18 +109,44 @@ function AppLayout() {
           onClick={({ key }) => navigate(key)}
         />
 
-        <Space className="header-actions" size={8}>
-          <Dropdown
-            menu={{
-              items: publishMenuItems,
-              onClick: ({ key }) => navigate(`/items/new?type=${key}`),
-            }}
-            placement="bottomRight"
-          >
-            <Button icon={<PlusOutlined />} type="primary">
-              发布
-            </Button>
-          </Dropdown>
+        <div className="header-actions">
+          <div className="header-action-group">
+            <Dropdown
+              menu={{
+                items: publishMenuItems,
+                onClick: ({ key }) => navigate(`/items/new?type=${key}`),
+              }}
+              placement="bottomLeft"
+            >
+              <Button
+                className="header-publish-button"
+                icon={<PlusOutlined />}
+                type="primary"
+              >
+                发布
+              </Button>
+            </Dropdown>
+            {user && (
+              <Button
+                aria-label="消息中心"
+                className="header-message-button"
+                icon={
+                  <Badge
+                    count={unreadCount}
+                    offset={[2, -1]}
+                    overflowCount={99}
+                    size="small"
+                  >
+                    <MessageOutlined />
+                  </Badge>
+                }
+                onClick={() => navigate('/messages')}
+              >
+                <span className="header-message-text">消息</span>
+              </Button>
+            )}
+          </div>
+          {user && <span className="header-action-divider" />}
           {loading ? (
             <Spin size="small" />
           ) : user ? (
@@ -142,15 +155,13 @@ function AppLayout() {
                 items: userMenuItems,
                 onClick: handleUserMenuClick,
               }}
-              placement="bottomRight"
+              placement="bottomLeft"
             >
-              <Button type="text">
-                <Space>
-                  <Avatar size="small" src={user.avatarUrl}>
-                    {user.username.slice(0, 1)}
-                  </Avatar>
-                  {user.username}
-                </Space>
+              <Button className="header-user-button" type="text">
+                <Avatar size={28} src={user.avatarUrl}>
+                  {user.username.slice(0, 1)}
+                </Avatar>
+                <span className="header-username">{user.username}</span>
               </Button>
             </Dropdown>
           ) : (
@@ -161,7 +172,7 @@ function AppLayout() {
               </Button>
             </>
           )}
-        </Space>
+        </div>
       </Header>
 
       <Content>

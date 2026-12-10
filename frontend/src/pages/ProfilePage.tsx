@@ -11,6 +11,7 @@ import {
   Avatar,
   Card,
   Col,
+  Collapse,
   Empty,
   Row,
   Space,
@@ -21,10 +22,12 @@ import {
 import dayjs from 'dayjs'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, getApiErrorMessage } from '../api/client'
 import ItemCard from '../components/ItemCard'
 import ItemDetailModal from '../components/ItemDetailModal'
-import type { ItemDetail, ProfileData } from '../types'
+import { claimStatusColors, claimStatusLabels } from '../constants'
+import type { Claim, ItemDetail, ProfileData } from '../types'
 
 const { Text, Title } = Typography
 
@@ -50,8 +53,11 @@ function ProfileMetric({ icon, title, value, tone }: ProfileMetricProps) {
 }
 
 function ProfilePage() {
+  const navigate = useNavigate()
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [items, setItems] = useState<ItemDetail[]>([])
+  const [submittedClaims, setSubmittedClaims] = useState<Claim[]>([])
+  const [receivedClaims, setReceivedClaims] = useState<Claim[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedItemId, setSelectedItemId] = useState<number | null>(null)
@@ -63,13 +69,24 @@ function ProfilePage() {
     Promise.all([
       api.get<ProfileData>('/profile'),
       api.get<ItemDetail[]>('/items/mine'),
+      api.get<Claim[]>('/claims/mine'),
+      api.get<Claim[]>('/claims/received'),
     ])
-      .then(([profileResponse, itemsResponse]) => {
-        if (active) {
-          setProfile(profileResponse.data)
-          setItems(itemsResponse.data)
-        }
-      })
+      .then(
+        ([
+          profileResponse,
+          itemsResponse,
+          submittedResponse,
+          receivedResponse,
+        ]) => {
+          if (active) {
+            setProfile(profileResponse.data)
+            setItems(itemsResponse.data)
+            setSubmittedClaims(submittedResponse.data)
+            setReceivedClaims(receivedResponse.data)
+          }
+        },
+      )
       .catch((requestError) => {
         if (active) {
           setError(getApiErrorMessage(requestError, '个人中心加载失败'))
@@ -196,26 +213,79 @@ function ProfilePage() {
             </Col>
           </Row>
 
-          <Card
-            className="profile-items-card"
-            style={{ marginTop: 16 }}
-            title="我的发布"
-          >
-            {items.length > 0 ? (
-              <Row gutter={[16, 16]}>
-                {items.map((item) => (
-                  <Col key={item.id} lg={6} md={8} sm={12} xs={24}>
-                    <ItemCard item={item} onSelect={setSelectedItemId} />
-                  </Col>
-                ))}
-              </Row>
-            ) : (
-              <Empty
-                description="还没有发布信息"
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-              />
-            )}
-          </Card>
+          <Collapse
+            className="profile-collapse"
+            defaultActiveKey={['items']}
+            items={[
+              {
+                key: 'items',
+                label: (
+                  <span className="profile-section-label">
+                    我的发布
+                    <Tag>{items.length}</Tag>
+                  </span>
+                ),
+                children:
+                  items.length > 0 ? (
+                    <Row gutter={[16, 16]}>
+                      {items.map((item) => (
+                        <Col
+                          key={item.id}
+                          lg={6}
+                          md={8}
+                          sm={12}
+                          xs={24}
+                        >
+                          <ItemCard
+                            item={item}
+                            onSelect={setSelectedItemId}
+                          />
+                        </Col>
+                      ))}
+                    </Row>
+                  ) : (
+                    <Empty
+                      description="还没有发布信息"
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    />
+                  ),
+              },
+              {
+                key: 'claims',
+                label: (
+                  <span className="profile-section-label">
+                    我发起的认领
+                    <Tag>{submittedClaims.length}</Tag>
+                  </span>
+                ),
+                children: (
+                  <ClaimRows
+                    claims={submittedClaims}
+                    emptyText="还没有发起过认领"
+                    mode="mine"
+                    onOpen={(claimId) => navigate(`/claims/${claimId}`)}
+                  />
+                ),
+              },
+              {
+                key: 'received',
+                label: (
+                  <span className="profile-section-label">
+                    收到的申请
+                    <Tag>{receivedClaims.length}</Tag>
+                  </span>
+                ),
+                children: (
+                  <ClaimRows
+                    claims={receivedClaims}
+                    emptyText="暂时没有收到认领申请"
+                    mode="received"
+                    onOpen={(claimId) => navigate(`/claims/${claimId}`)}
+                  />
+                ),
+              },
+            ]}
+          />
         </>
       ) : null}
 
@@ -229,6 +299,61 @@ function ProfilePage() {
         onClose={() => setSelectedItemId(null)}
       />
     </>
+  )
+}
+
+interface ClaimRowsProps {
+  claims: Claim[]
+  mode: 'mine' | 'received'
+  emptyText: string
+  onOpen: (claimId: number) => void
+}
+
+function ClaimRows({
+  claims,
+  mode,
+  emptyText,
+  onOpen,
+}: ClaimRowsProps) {
+  if (claims.length === 0) {
+    return (
+      <Empty
+        description={emptyText}
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+      />
+    )
+  }
+
+  return (
+    <div className="profile-claim-list">
+      {claims.map((claim) => (
+        <Card
+          className="claim-row-card"
+          hoverable
+          key={claim.id}
+          onClick={() => onOpen(claim.id)}
+        >
+          <div className="claim-row-main">
+            <div>
+              <h3>{claim.itemTitle}</h3>
+              <p>
+                {mode === 'mine'
+                  ? `发布者：${claim.ownerUsername}`
+                  : `申请人：${claim.claimantUsername}`}
+                <span> · </span>
+                {dayjs(claim.createdAt).format('YYYY-MM-DD HH:mm')}
+              </p>
+              {claim.note && (
+                <div className="claim-note">{claim.note}</div>
+              )}
+            </div>
+            <Tag color={claimStatusColors[claim.status]}>
+              {claimStatusLabels[claim.status]}
+            </Tag>
+          </div>
+        </Card>
+      ))}
+    </div>
   )
 }
 
