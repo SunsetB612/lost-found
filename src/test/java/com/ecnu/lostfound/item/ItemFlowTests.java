@@ -95,10 +95,14 @@ class ItemFlowTests {
         String eventTime = LocalDateTime.now()
                 .minusHours(1)
                 .format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        String title = "测试耳机盒-" + UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 8);
 
         MvcResult createResult = mockMvc.perform(multipart("/api/items")
                         .file(image)
-                        .param("title", "捡到一个黑色耳机盒")
+                        .param("title", title)
                         .param("description", "教学楼附近拾到，外观完好")
                         .param("type", "FOUND")
                         .param("category", "ELECTRONICS")
@@ -108,7 +112,7 @@ class ItemFlowTests {
                         .param("questions", "耳机盒内部是什么颜色？")
                         .session(session))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.title").value("捡到一个黑色耳机盒"))
+                .andExpect(jsonPath("$.title").value(title))
                 .andExpect(jsonPath("$.imageUrl", startsWith("/uploads/")))
                 .andExpect(jsonPath("$.questions[0]").value("耳机盒内部是什么颜色？"))
                 .andReturn();
@@ -122,11 +126,12 @@ class ItemFlowTests {
         assertNotNull(itemId);
 
         mockMvc.perform(get("/api/items")
+                        .param("q", title)
                         .param("type", "FOUND")
                         .param("status", "OPEN"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.content[0].title").value("捡到一个黑色耳机盒"))
+                .andExpect(jsonPath("$.content[0].title").value(title))
                 .andExpect(jsonPath("$.content[0].questions").isEmpty());
 
         mockMvc.perform(get("/api/items/{id}", itemId))

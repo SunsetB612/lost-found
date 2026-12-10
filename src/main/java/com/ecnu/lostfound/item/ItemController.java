@@ -38,10 +38,20 @@ public class ItemController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String location,
             @RequestParam(required = false) ItemStatus status,
+            @RequestParam(defaultValue = "false") boolean includeClaiming,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size
     ) {
-        return itemService.search(q, type, category, location, status, page, size);
+        return itemService.search(
+                q,
+                type,
+                category,
+                location,
+                status,
+                includeClaiming,
+                page,
+                size
+        );
     }
 
     @GetMapping("/mine")

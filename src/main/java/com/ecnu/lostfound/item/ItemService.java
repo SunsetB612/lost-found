@@ -88,6 +88,7 @@ public class ItemService {
             String category,
             String location,
             ItemStatus status,
+            boolean includeClaiming,
             int page,
             int size
     ) {
@@ -98,7 +99,8 @@ public class ItemService {
                 type,
                 category,
                 location,
-                status
+                status,
+                includeClaiming
         );
         Page<Item> result = itemRepository.findAll(
                 specification,
@@ -199,7 +201,8 @@ public class ItemService {
             ItemType type,
             String category,
             String location,
-            ItemStatus status
+            ItemStatus status,
+            boolean includeClaiming
     ) {
         return (root, query, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -217,7 +220,15 @@ public class ItemService {
                 predicates.add(builder.equal(root.get("location"), location.trim()));
             }
             if (status != null) {
-                predicates.add(builder.equal(root.get("status"), status));
+                if (status == ItemStatus.OPEN && includeClaiming) {
+                    predicates.add(root.get("status").in(
+                            ItemStatus.OPEN,
+                            ItemStatus.CLAIMING,
+                            ItemStatus.AWAITING_RETURN
+                    ));
+                } else {
+                    predicates.add(builder.equal(root.get("status"), status));
+                }
             }
             if (StringUtils.hasText(keyword)) {
                 String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
