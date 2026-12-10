@@ -1,5 +1,4 @@
 import {
-  FileTextOutlined,
   HomeOutlined,
   PlusOutlined,
 } from '@ant-design/icons'
@@ -16,15 +15,6 @@ function AppLayout() {
   const { user, loading, logout } = useAuth()
   const navItems = [
     { key: '/', icon: <HomeOutlined />, label: '寻物首页' },
-    ...(user
-      ? [
-          {
-            key: '/my/items',
-            icon: <FileTextOutlined />,
-            label: '我的发布',
-          },
-        ]
-      : []),
   ]
   const selectedKey =
     navItems
@@ -37,7 +27,6 @@ function AppLayout() {
       .at(-1)?.key ?? '/'
 
   const userMenuItems: MenuProps['items'] = [
-    { key: '/my/items', label: '我的发布' },
     { key: '/claims/mine', label: '我的认领' },
     { key: '/claims/received', label: '收到的申请' },
     { key: '/messages', label: '消息中心' },

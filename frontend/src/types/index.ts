@@ -78,6 +78,24 @@ export interface Claim {
   createdAt: string
 }
 
+export interface ProfileData {
+  id: number
+  username: string
+  avatarUrl?: string
+  status: 'ACTIVE' | 'DISABLED'
+  createdAt: string
+  publishedItems: number
+  lostItems: number
+  foundItems: number
+  activeItems: number
+  resolvedItems: number
+  submittedClaims: number
+  pendingSubmittedClaims: number
+  approvedClaims: number
+  receivedClaims: number
+  pendingReceivedClaims: number
+}
+
 export interface MatchCandidate {
   id: number
   item: ItemSummary

@@ -1,12 +1,12 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 import ClaimDetailPage from './pages/ClaimDetailPage'
 import ClaimsPage from './pages/ClaimsPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
-import MyItemsPage from './pages/MyItemsPage'
 import PlaceholderPage from './pages/PlaceholderPage'
+import ProfilePage from './pages/ProfilePage'
 import PublishItemPage from './pages/PublishItemPage'
 import RegisterPage from './pages/RegisterPage'
 
@@ -20,7 +20,10 @@ function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="items/new" element={<PublishItemPage />} />
           <Route path="items/:id/edit" element={<PublishItemPage />} />
-          <Route path="my/items" element={<MyItemsPage />} />
+          <Route
+            path="my/items"
+            element={<Navigate replace to="/profile" />}
+          />
           <Route
             path="claims/received"
             element={<ClaimsPage mode="received" />}
@@ -38,12 +41,7 @@ function App() {
           />
           <Route
             path="profile"
-            element={
-              <PlaceholderPage
-                title="个人中心"
-                description="这里将展示和编辑你的个人资料。"
-              />
-            }
+            element={<ProfilePage />}
           />
         </Route>
         <Route
