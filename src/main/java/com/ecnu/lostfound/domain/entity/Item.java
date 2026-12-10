@@ -47,7 +47,7 @@ public class Item extends BaseEntity {
     )
     private User user;
 
-    @Column(nullable = false, length = 120)
+    @Column(nullable = false, length = 50)
     private String title;
 
     @Column(nullable = false, columnDefinition = "TEXT")
@@ -78,6 +78,9 @@ public class Item extends BaseEntity {
 
     @OneToMany(mappedBy = "item", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ItemQuestion> questions = new ArrayList<>();
+
+    @OneToMany(mappedBy = "item", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ItemImage> images = new ArrayList<>();
 
     public static Item create(User user) {
         Item item = new Item();

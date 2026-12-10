@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -73,9 +74,14 @@ public class ItemController {
     public ItemResponse create(
             @Valid @ModelAttribute ItemForm form,
             @RequestPart(value = "image", required = false) MultipartFile image,
+            @RequestPart(value = "images", required = false) List<MultipartFile> images,
             Authentication authentication
     ) {
-        return itemService.create(form, image, authentication.getName());
+        return itemService.create(
+                form,
+                mergeImages(image, images),
+                authentication.getName()
+        );
     }
 
     @PutMapping(
@@ -86,9 +92,15 @@ public class ItemController {
             @PathVariable Long itemId,
             @Valid @ModelAttribute ItemForm form,
             @RequestPart(value = "image", required = false) MultipartFile image,
+            @RequestPart(value = "images", required = false) List<MultipartFile> images,
             Authentication authentication
     ) {
-        return itemService.update(itemId, form, image, authentication.getName());
+        return itemService.update(
+                itemId,
+                form,
+                mergeImages(image, images),
+                authentication.getName()
+        );
     }
 
     @PostMapping("/{itemId}/close")
@@ -97,5 +109,19 @@ public class ItemController {
             Authentication authentication
     ) {
         return itemService.close(itemId, authentication.getName());
+    }
+
+    private List<MultipartFile> mergeImages(
+            MultipartFile legacyImage,
+            List<MultipartFile> images
+    ) {
+        List<MultipartFile> uploads = new ArrayList<>();
+        if (images != null) {
+            uploads.addAll(images);
+        }
+        if (legacyImage != null) {
+            uploads.add(0, legacyImage);
+        }
+        return uploads;
     }
 }

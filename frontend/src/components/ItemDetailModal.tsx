@@ -2,6 +2,8 @@ import {
   EditOutlined,
   EnvironmentOutlined,
   InboxOutlined,
+  LeftOutlined,
+  RightOutlined,
   SearchOutlined,
   StopOutlined,
 } from '@ant-design/icons'
@@ -10,6 +12,7 @@ import {
   App,
   Avatar,
   Button,
+  Image,
   Modal,
   Space,
   Spin,
@@ -47,6 +50,7 @@ function ItemDetailModal({
   const { user } = useAuth()
   const { message, modal } = App.useApp()
   const [item, setItem] = useState<ItemDetail | null>(null)
+  const [activeImageUrl, setActiveImageUrl] = useState<string | null>(null)
   const [error, setError] = useState<{ id: number; message: string } | null>(
     null,
   )
@@ -79,11 +83,34 @@ function ItemDetailModal({
     }
   }, [itemId, user])
 
-  const isOwner = item && user?.username === item.ownerUsername
+  const isOwner = item && user?.id === item.ownerId
   const currentError =
     error && error.id === itemId ? error.message : null
   const loading =
     itemId !== null && item?.id !== itemId && !currentError
+  const imageUrls =
+    item?.imageUrls && item.imageUrls.length > 0
+      ? item.imageUrls
+      : item?.imageUrl
+        ? [item.imageUrl]
+        : []
+  const displayedImageUrl =
+    activeImageUrl && imageUrls.includes(activeImageUrl)
+      ? activeImageUrl
+      : (imageUrls[0] ?? null)
+  const activeImageIndex = Math.max(
+    0,
+    imageUrls.findIndex((imageUrl) => imageUrl === displayedImageUrl),
+  )
+
+  const showAdjacentImage = (offset: number) => {
+    if (imageUrls.length < 2) {
+      return
+    }
+    const nextIndex =
+      (activeImageIndex + offset + imageUrls.length) % imageUrls.length
+    setActiveImageUrl(imageUrls[nextIndex])
+  }
 
   const handleClose = () => {
     setClaimOpen(false)
@@ -138,11 +165,12 @@ function ItemDetailModal({
             <div className="detail-modal-body">
               <div className={`detail-modal-media ${item.type.toLowerCase()}`}>
                 <div className="detail-modal-image-wrap">
-                  {item.imageUrl ? (
-                    <img
+                  {displayedImageUrl ? (
+                    <Image
                       alt={item.title}
                       className="detail-modal-image"
-                      src={item.imageUrl}
+                      preview={{ cover: false }}
+                      src={displayedImageUrl}
                     />
                   ) : (
                     <span className="detail-modal-placeholder">
@@ -152,6 +180,46 @@ function ItemDetailModal({
                         <InboxOutlined />
                       )}
                     </span>
+                  )}
+                  {imageUrls.length > 1 && (
+                    <>
+                      <button
+                        aria-label="查看上一张图片"
+                        className="detail-image-nav previous"
+                        onClick={() => showAdjacentImage(-1)}
+                        type="button"
+                      >
+                        <LeftOutlined />
+                      </button>
+                      <button
+                        aria-label="查看下一张图片"
+                        className="detail-image-nav next"
+                        onClick={() => showAdjacentImage(1)}
+                        type="button"
+                      >
+                        <RightOutlined />
+                      </button>
+                      <span className="detail-image-count">
+                        {activeImageIndex + 1} / {imageUrls.length}
+                      </span>
+                    </>
+                  )}
+                  {imageUrls.length > 1 && (
+                    <div className="detail-modal-thumbnails">
+                      {imageUrls.map((imageUrl, index) => (
+                        <button
+                          aria-label={`查看第 ${index + 1} 张图片`}
+                          className={
+                            imageUrl === displayedImageUrl ? 'active' : ''
+                          }
+                          key={imageUrl}
+                          onClick={() => setActiveImageUrl(imageUrl)}
+                          type="button"
+                        >
+                          <img alt="" src={imageUrl} />
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>

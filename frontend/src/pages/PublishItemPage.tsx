@@ -1,14 +1,16 @@
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
+import {
+  CloseOutlined,
+  DeleteOutlined,
+  PlusOutlined,
+} from '@ant-design/icons'
 import {
   App,
   Button,
   Card,
-  Col,
   DatePicker,
   Form,
+  Image,
   Input,
-  Radio,
-  Row,
   Select,
   Space,
   Upload,
@@ -19,11 +21,8 @@ import type { Dayjs } from 'dayjs'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, getApiErrorMessage } from '../api/client'
-import PageHeading from '../components/PageHeading'
 import {
   categoryOptions,
-  colorOptions,
-  locationOptions,
 } from '../constants'
 import type { ItemDetail, ItemType } from '../types'
 
@@ -32,11 +31,99 @@ interface PublishValues {
   title: string
   description: string
   category: string
-  color?: string
+  color: string
   location: string
   eventTime: Dayjs
   images?: UploadFile[]
   questions?: string[]
+}
+
+interface UploadThumbnailProps {
+  file: UploadFile
+  onRemove: () => void
+}
+
+interface ImageUploadFieldProps {
+  value?: UploadFile[]
+  onChange?: (files: UploadFile[]) => void
+}
+
+function UploadThumbnail({ file, onRemove }: UploadThumbnailProps) {
+  const previewUrl = file.thumbUrl || file.url
+
+  return (
+    <div className="publish-image-item">
+      {previewUrl ? (
+        <Image alt="" preview src={previewUrl} />
+      ) : (
+        <span className="publish-image-unavailable">无法预览</span>
+      )}
+      <button
+        aria-label="删除图片"
+        className="publish-image-remove"
+        onClick={onRemove}
+        type="button"
+      >
+        <CloseOutlined />
+      </button>
+    </div>
+  )
+}
+
+function ImageUploadField({
+  value = [],
+  onChange,
+}: ImageUploadFieldProps) {
+  const updateFiles = (files: UploadFile[]) => {
+    onChange?.(
+      files.map((file) => {
+        if (file.thumbUrl || file.url || !file.originFileObj) {
+          return file
+        }
+        return {
+          ...file,
+          thumbUrl: URL.createObjectURL(file.originFileObj),
+        }
+      }),
+    )
+  }
+
+  const removeFile = (file: UploadFile) => {
+    if (file.thumbUrl?.startsWith('blob:')) {
+      URL.revokeObjectURL(file.thumbUrl)
+    }
+    updateFiles(value.filter((item) => item.uid !== file.uid))
+  }
+
+  return (
+    <div className="publish-image-grid">
+      {value.map((file) => (
+        <UploadThumbnail
+          file={file}
+          key={file.uid}
+          onRemove={() => removeFile(file)}
+        />
+      ))}
+      {value.length < 5 && (
+        <Upload
+          accept=".jpg,.jpeg,.png,.webp"
+          beforeUpload={() => false}
+          className="publish-image-add-upload"
+          fileList={value}
+          maxCount={5}
+          multiple
+          onChange={({ fileList }) => updateFiles(fileList)}
+          showUploadList={false}
+        >
+          <button className="publish-image-add" type="button">
+            <PlusOutlined />
+            <span>{value.length === 0 ? '上传图片' : '添加图片'}</span>
+            <small>最多 5 张</small>
+          </button>
+        </Upload>
+      )}
+    </div>
+  )
 }
 
 function PublishItemPage() {
@@ -54,8 +141,6 @@ function PublishItemPage() {
       ? 'FOUND'
       : 'LOST'
   const itemType = Form.useWatch('type', form) ?? initialType
-  const uploadFileList =
-    Form.useWatch<UploadFile[]>('images', form) ?? []
 
   useEffect(() => {
     if (!id) {
@@ -106,14 +191,13 @@ function PublishItemPage() {
       body.append('category', values.category)
       body.append('location', values.location)
       body.append('eventTime', values.eventTime.format('YYYY-MM-DDTHH:mm:ss'))
-      if (values.color) {
-        body.append('color', values.color)
-      }
+      body.append('color', values.color)
 
-      const image = values.images?.[0]?.originFileObj
-      if (image) {
-        body.append('image', image)
-      }
+      values.images?.forEach((file) => {
+        if (file.originFileObj) {
+          body.append('images', file.originFileObj)
+        }
+      })
 
       if (values.type === 'FOUND') {
         values.questions
@@ -144,16 +228,6 @@ function PublishItemPage() {
 
   return (
     <div className="publish-page">
-      <PageHeading
-        description="公开信息用于检索和匹配；只有真实失主知道的细节应放入认领验证问题。"
-        title={
-          isEditing
-            ? '编辑物品信息'
-            : itemType === 'LOST'
-              ? '发布遗失信息'
-              : '发布招领信息'
-        }
-      />
       <Card className="publish-card">
         {loadingItem ? (
           <div className="loading-panel">
@@ -171,114 +245,101 @@ function PublishItemPage() {
             不重新选择图片时，将保留原有物品图片。
           </p>
         )}
-        <Form.Item label="信息类型" name="type">
-          <Radio.Group buttonStyle="solid">
-            <Radio.Button value="LOST">我丢了东西</Radio.Button>
-            <Radio.Button value="FOUND">我捡到了东西</Radio.Button>
-          </Radio.Group>
+        <Form.Item hidden name="type">
+          <Input />
         </Form.Item>
 
-        <div className="form-section-heading">
-          <h2>公开信息</h2>
-          <p>以下内容会用于列表展示、搜索和匹配。</p>
-        </div>
-
-        <Row gutter={18}>
-          <Col md={16} xs={24}>
-            <Form.Item
-              label="物品标题"
-              name="title"
-              rules={[{ required: true, message: '请输入物品标题' }]}
-            >
-              <Input
-                maxLength={120}
-                placeholder={
-                  itemType === 'LOST'
-                    ? '例如：寻找黑色耳机盒'
-                    : '例如：捡到一个黑色耳机盒'
-                }
-                showCount
-              />
-            </Form.Item>
-          </Col>
-          <Col md={8} xs={24}>
-            <Form.Item
-              label="物品类别"
-              name="category"
-              rules={[{ required: true, message: '请选择物品类别' }]}
-            >
-              <Select options={categoryOptions} placeholder="请选择" />
-            </Form.Item>
-          </Col>
-        </Row>
-
-        <Row gutter={18}>
-          <Col md={8} xs={24}>
-            <Form.Item label="颜色" name="color">
-              <Select
-                allowClear
-                options={colorOptions}
-                placeholder="请选择颜色"
-              />
-            </Form.Item>
-          </Col>
-          <Col md={8} xs={24}>
-            <Form.Item
-              label="校园地点"
-              name="location"
-              rules={[{ required: true, message: '请选择地点' }]}
-            >
-              <Select options={locationOptions} placeholder="请选择地点" />
-            </Form.Item>
-          </Col>
-          <Col md={8} xs={24}>
-            <Form.Item
-              label={itemType === 'LOST' ? '丢失时间' : '捡到时间'}
-              name="eventTime"
-              rules={[{ required: true, message: '请选择时间' }]}
-            >
-              <DatePicker
-                disabledDate={(date) => date.isAfter(dayjs())}
-                format="YYYY-MM-DD HH:mm"
-                showTime
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-          </Col>
-        </Row>
+        <Form.Item
+          label="物品标题"
+          name="title"
+          rules={[{ required: true, message: '请输入物品标题' }]}
+        >
+          <Input
+            maxLength={50}
+            placeholder={
+              itemType === 'LOST'
+                ? '例如：黑色耳机盒'
+                : '例如：捡到一个黑色耳机盒'
+            }
+            showCount
+          />
+        </Form.Item>
 
         <Form.Item
-          label="公开描述"
+          label="物品类别"
+          name="category"
+          rules={[{ required: true, message: '请选择物品类别' }]}
+        >
+          <Select options={categoryOptions} placeholder="请选择" />
+        </Form.Item>
+
+        <Form.Item
+          label="颜色"
+          name="color"
+          rules={[{ required: true, message: '请填写颜色' }]}
+        >
+          <Input
+            allowClear
+            maxLength={30}
+            placeholder="请填写颜色"
+          />
+        </Form.Item>
+
+        <Form.Item
+          label={itemType === 'LOST' ? '遗失地点' : '拾获地点'}
+          name="location"
+          rules={[{ required: true, message: '请填写地点' }]}
+        >
+          <Input
+            allowClear
+            maxLength={100}
+            placeholder={
+              itemType === 'LOST' ? '请填写遗失地点' : '请填写拾获地点'
+            }
+          />
+        </Form.Item>
+
+        <Form.Item
+          label={itemType === 'LOST' ? '丢失时间' : '捡到时间'}
+          name="eventTime"
+          rules={[{ required: true, message: '请选择时间' }]}
+        >
+          <DatePicker
+            disabledDate={(date) => date.isAfter(dayjs())}
+            format="YYYY-MM-DD HH:mm"
+            onOpenChange={(open) => {
+              if (open && !form.getFieldValue('eventTime')) {
+                form.setFieldValue('eventTime', dayjs())
+              }
+            }}
+            showNow={false}
+            showTime
+            style={{ width: '100%' }}
+          />
+        </Form.Item>
+
+        <Form.Item
+          label="物品描述"
           name="description"
           rules={[{ required: true, message: '请填写物品描述' }]}
         >
           <Input.TextArea
-            maxLength={1000}
-            placeholder="描述物品外观、特征和发现经过，请勿公开用于验证归属的私密细节"
+            maxLength={500}
+            placeholder={
+              itemType === 'LOST'
+                ? '描述物品外观、特征和遗失经过，请勿公开用于验证归属的私密细节'
+                : '描述物品外观、特征和拾获经过，请勿公开用于验证归属的私密细节'
+            }
             rows={5}
             showCount
           />
         </Form.Item>
 
         <Form.Item
-          getValueFromEvent={(event) => event?.fileList}
           label="物品图片"
           name="images"
-          valuePropName="fileList"
         >
-          <Upload
-            beforeUpload={() => false}
-            fileList={uploadFileList}
-            listType="picture-card"
-            maxCount={1}
-          >
-            {uploadFileList.length >= 1 ? null : (
-              <div>
-                <PlusOutlined />
-                <div style={{ marginTop: 8 }}>上传图片</div>
-              </div>
-            )}
-          </Upload>
+          <ImageUploadField />
         </Form.Item>
 
         {itemType === 'FOUND' && (

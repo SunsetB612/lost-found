@@ -5,10 +5,10 @@ export const categoryOptions = [
   { value: 'CARD', label: '证件卡类' },
   { value: 'BOOKS', label: '书籍资料' },
   { value: 'CLOTHING', label: '衣物配饰' },
+  { value: 'SPORTS', label: '运动用品' },
   { value: 'KEY', label: '钥匙' },
   { value: 'BAG', label: '包袋' },
   { value: 'UMBRELLA', label: '雨具' },
-  { value: 'SPORTS', label: '运动用品' },
   { value: 'OTHER', label: '其他' },
 ]
 

@@ -17,11 +17,11 @@ import java.util.List;
 public class ItemForm {
 
     @NotBlank(message = "物品标题不能为空")
-    @Size(max = 120, message = "物品标题不能超过 120 个字符")
+    @Size(max = 50, message = "物品标题不能超过 50 个字符")
     private String title;
 
     @NotBlank(message = "物品描述不能为空")
-    @Size(max = 2000, message = "物品描述不能超过 2000 个字符")
+    @Size(max = 500, message = "物品描述不能超过 500 个字符")
     private String description;
 
     @NotNull(message = "请选择物品类型")
@@ -31,10 +31,11 @@ public class ItemForm {
     @Size(max = 50, message = "物品类别不能超过 50 个字符")
     private String category;
 
+    @NotBlank(message = "请填写颜色")
     @Size(max = 30, message = "颜色不能超过 30 个字符")
     private String color;
 
-    @NotBlank(message = "请选择校园地点")
+    @NotBlank(message = "请填写遗失或拾获地点")
     @Size(max = 100, message = "地点不能超过 100 个字符")
     private String location;
 

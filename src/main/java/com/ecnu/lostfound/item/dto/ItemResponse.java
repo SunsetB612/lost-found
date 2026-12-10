@@ -21,6 +21,7 @@ public record ItemResponse(
         String location,
         LocalDateTime eventTime,
         String imageUrl,
+        List<String> imageUrls,
         ItemStatus status,
         List<String> questions,
         LocalDateTime createdAt,
@@ -36,6 +37,15 @@ public record ItemResponse(
                         .map(q -> q.getQuestionText())
                         .toList()
                 : List.of();
+        List<String> imageUrls = item.getImages().stream()
+                .sorted(Comparator.comparing(image -> image.getSortOrder() == null
+                        ? 0
+                        : image.getSortOrder()))
+                .map(image -> image.getImageUrl())
+                .toList();
+        if (imageUrls.isEmpty() && item.getImageUrl() != null) {
+            imageUrls = List.of(item.getImageUrl());
+        }
 
         return new ItemResponse(
                 item.getId(),
@@ -50,6 +60,7 @@ public record ItemResponse(
                 item.getLocation(),
                 item.getEventTime(),
                 item.getImageUrl(),
+                imageUrls,
                 item.getStatus(),
                 questions,
                 item.getCreatedAt(),

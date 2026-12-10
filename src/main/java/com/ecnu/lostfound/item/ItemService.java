@@ -1,6 +1,7 @@
 package com.ecnu.lostfound.item;
 
 import com.ecnu.lostfound.domain.entity.Item;
+import com.ecnu.lostfound.domain.entity.ItemImage;
 import com.ecnu.lostfound.domain.entity.ItemQuestion;
 import com.ecnu.lostfound.domain.entity.User;
 import com.ecnu.lostfound.domain.enums.ItemStatus;
@@ -37,22 +38,22 @@ public class ItemService {
     @Transactional
     public ItemResponse create(
             ItemForm form,
-            MultipartFile image,
-            String username
+            List<MultipartFile> images,
+            String email
     ) {
-        User user = getUser(username);
+        User user = getUser(email);
         validateQuestions(form);
 
-        String imageUrl = imageStorageService.store(image);
+        List<String> imageUrls = storeImages(images);
         Item item = Item.create(user);
         applyForm(item, form);
-        item.setImageUrl(imageUrl);
+        replaceImages(item, imageUrls);
 
         try {
             Item saved = itemRepository.save(item);
             return ItemResponse.from(saved, true);
         } catch (RuntimeException exception) {
-            imageStorageService.delete(imageUrl);
+            imageUrls.forEach(imageStorageService::delete);
             throw exception;
         }
     }
@@ -61,24 +62,29 @@ public class ItemService {
     public ItemResponse update(
             Long itemId,
             ItemForm form,
-            MultipartFile image,
-            String username
+            List<MultipartFile> images,
+            String email
     ) {
-        Item item = getOwnedItem(itemId, username);
+        Item item = getOwnedItem(itemId, email);
         validateQuestions(form);
 
-        String previousImageUrl = item.getImageUrl();
-        String newImageUrl = imageStorageService.store(image);
+        List<String> previousImageUrls = existingImageUrls(item);
+        List<String> newImageUrls = storeImages(images);
         applyForm(item, form);
-        if (newImageUrl != null) {
-            item.setImageUrl(newImageUrl);
+        if (!newImageUrls.isEmpty()) {
+            replaceImages(item, newImageUrls);
         }
 
-        Item saved = itemRepository.save(item);
-        if (newImageUrl != null) {
-            imageStorageService.delete(previousImageUrl);
+        try {
+            Item saved = itemRepository.save(item);
+            if (!newImageUrls.isEmpty()) {
+                previousImageUrls.forEach(imageStorageService::delete);
+            }
+            return ItemResponse.from(saved, true);
+        } catch (RuntimeException exception) {
+            newImageUrls.forEach(imageStorageService::delete);
+            throw exception;
         }
-        return ItemResponse.from(saved, true);
     }
 
     @Transactional(readOnly = true)
@@ -117,17 +123,17 @@ public class ItemService {
     }
 
     @Transactional(readOnly = true)
-    public ItemResponse getDetail(Long itemId, String currentUsername) {
+    public ItemResponse getDetail(Long itemId, String currentEmail) {
         Item item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new IllegalArgumentException("物品不存在"));
-        boolean owner = currentUsername != null
-                && item.getUser().getUsername().equals(currentUsername);
+        boolean owner = currentEmail != null
+                && item.getUser().getEmail().equals(currentEmail);
         return ItemResponse.from(item, owner);
     }
 
     @Transactional(readOnly = true)
-    public List<ItemResponse> getMine(String username) {
-        User user = getUser(username);
+    public List<ItemResponse> getMine(String email) {
+        User user = getUser(email);
         return itemRepository.findByUserIdOrderByCreatedAtDesc(user.getId())
                 .stream()
                 .map(item -> ItemResponse.from(item, true))
@@ -135,8 +141,8 @@ public class ItemService {
     }
 
     @Transactional
-    public ItemResponse close(Long itemId, String username) {
-        Item item = getOwnedItem(itemId, username);
+    public ItemResponse close(Long itemId, String email) {
+        Item item = getOwnedItem(itemId, email);
         item.setStatus(ItemStatus.CLOSED);
         return ItemResponse.from(itemRepository.save(item), true);
     }
@@ -169,6 +175,55 @@ public class ItemService {
         }
     }
 
+    private List<String> storeImages(List<MultipartFile> images) {
+        if (images != null && images.size() > 5) {
+            throw new IllegalArgumentException("最多上传 5 张图片");
+        }
+
+        List<String> imageUrls = new ArrayList<>();
+        try {
+            if (images != null) {
+                for (MultipartFile image : images) {
+                    if (image == null || image.isEmpty()) {
+                        continue;
+                    }
+                    String imageUrl = imageStorageService.store(image);
+                    if (imageUrl != null) {
+                        imageUrls.add(imageUrl);
+                    }
+                }
+            }
+            return imageUrls;
+        } catch (RuntimeException exception) {
+            imageUrls.forEach(imageStorageService::delete);
+            throw exception;
+        }
+    }
+
+    private void replaceImages(Item item, List<String> imageUrls) {
+        item.getImages().clear();
+        for (int index = 0; index < imageUrls.size(); index++) {
+            ItemImage image = ItemImage.create(imageUrls.get(index), index);
+            image.setItem(item);
+            item.getImages().add(image);
+        }
+        item.setImageUrl(imageUrls.isEmpty() ? null : imageUrls.get(0));
+    }
+
+    private List<String> existingImageUrls(Item item) {
+        List<String> imageUrls = item.getImages().stream()
+                .sorted((left, right) ->
+                        Integer.compare(left.getSortOrder(), right.getSortOrder()))
+                .map(ItemImage::getImageUrl)
+                .toList();
+        if (!imageUrls.isEmpty()) {
+            return imageUrls;
+        }
+        return item.getImageUrl() == null
+                ? List.of()
+                : List.of(item.getImageUrl());
+    }
+
     private void validateQuestions(ItemForm form) {
         if (form.getType() == ItemType.FOUND) {
             long questionCount = form.getQuestions() == null
@@ -182,17 +237,17 @@ public class ItemService {
         }
     }
 
-    private Item getOwnedItem(Long itemId, String username) {
+    private Item getOwnedItem(Long itemId, String email) {
         Item item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new IllegalArgumentException("物品不存在"));
-        if (!item.getUser().getUsername().equals(username)) {
+        if (!item.getUser().getEmail().equals(email)) {
             throw new IllegalArgumentException("只能操作自己发布的物品");
         }
         return item;
     }
 
-    private User getUser(String username) {
-        return userRepository.findByUsername(username)
+    private User getUser(String email) {
+        return userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在"));
     }
 

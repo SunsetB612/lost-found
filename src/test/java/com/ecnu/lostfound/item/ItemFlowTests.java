@@ -4,6 +4,7 @@ import com.ecnu.lostfound.domain.entity.Item;
 import com.ecnu.lostfound.file.ImageStorageService;
 import com.ecnu.lostfound.repository.ItemRepository;
 import com.ecnu.lostfound.repository.UserRepository;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,8 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.startsWith;
@@ -45,41 +48,47 @@ class ItemFlowTests {
 
     private String username;
     private Long itemId;
-    private String imageUrl;
+    private final List<String> uploadedImageUrls = new ArrayList<>();
 
     @AfterEach
     void cleanUp() {
         if (itemId != null) {
             Item item = itemRepository.findById(itemId).orElse(null);
             if (item != null) {
-                imageUrl = item.getImageUrl();
+                if (item.getImageUrl() != null) {
+                    uploadedImageUrls.add(item.getImageUrl());
+                }
                 itemRepository.delete(item);
             }
         }
-        imageStorageService.delete(imageUrl);
+        uploadedImageUrls.stream().distinct().forEach(imageStorageService::delete);
         if (username != null) {
-            userRepository.findByUsername(username).ifPresent(userRepository::delete);
+            userRepository.findByEmail(emailFor(username))
+                    .ifPresent(userRepository::delete);
         }
     }
 
     @Test
     void publishSearchViewAndCloseItem() throws Exception {
         username = "item_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String email = emailFor(username);
         String password = "testpass123";
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "email": "%s",
                                   "username": "%s",
-                                  "password": "%s"
+                                  "password": "%s",
+                                  "confirmPassword": "%s"
                                 }
-                                """.formatted(username, password)))
+                                """.formatted(email, username, password, password)))
                 .andExpect(status().isCreated());
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                        .param("username", username)
+                        .param("email", email)
                         .param("password", password))
                 .andExpect(status().isNoContent())
                 .andReturn();
@@ -92,6 +101,12 @@ class ItemFlowTests {
                 MediaType.IMAGE_PNG_VALUE,
                 new byte[]{1, 2, 3, 4}
         );
+        MockMultipartFile secondImage = new MockMultipartFile(
+                "images",
+                "case.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{5, 6, 7}
+        );
         String eventTime = LocalDateTime.now()
                 .minusHours(1)
                 .format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
@@ -102,6 +117,7 @@ class ItemFlowTests {
 
         MvcResult createResult = mockMvc.perform(multipart("/api/items")
                         .file(image)
+                        .file(secondImage)
                         .param("title", title)
                         .param("description", "教学楼附近拾到，外观完好")
                         .param("type", "FOUND")
@@ -114,8 +130,13 @@ class ItemFlowTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title").value(title))
                 .andExpect(jsonPath("$.imageUrl", startsWith("/uploads/")))
+                .andExpect(jsonPath("$.imageUrls.length()").value(2))
                 .andExpect(jsonPath("$.questions[0]").value("耳机盒内部是什么颜色？"))
                 .andReturn();
+        uploadedImageUrls.addAll(JsonPath.read(
+                createResult.getResponse().getContentAsString(),
+                "$.imageUrls"
+        ));
 
         itemId = Long.valueOf(
                 com.jayway.jsonpath.JsonPath.read(
@@ -145,5 +166,9 @@ class ItemFlowTests {
         mockMvc.perform(post("/api/items/{id}/close", itemId).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLOSED"));
+    }
+
+    private String emailFor(String username) {
+        return username + "@example.com";
     }
 }
