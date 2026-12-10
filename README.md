@@ -1,6 +1,6 @@
 # Lost & Found
 
-校园失物智能匹配平台。用户可以发布丢失或捡到的物品，系统根据类别、颜色、地点、时间和描述生成可解释的匹配结果，并通过认领验证问题确认物品归属。
+校园失物招领平台。用户可以发布丢失或捡到的物品，通过关键词、类别、地点和时间主动搜索线索，并通过认领验证问题确认物品归属。
 
 ## 技术栈
 
@@ -70,6 +70,8 @@ Spring: http://localhost:8080
 - 注册、登录、当前用户、退出接口
 - 前端登录状态、登录保护和退出菜单
 - 登录认证集成测试
+- 物品发布、图片上传、分页搜索、详情和关闭
+- 我的发布与编辑自己的物品
 
 ## 认证接口
 
@@ -78,4 +80,15 @@ POST /api/auth/register
 POST /api/auth/login
 GET  /api/auth/me
 POST /api/auth/logout
+```
+
+## 物品接口
+
+```text
+POST /api/items
+GET  /api/items
+GET  /api/items/{id}
+GET  /api/items/mine
+PUT  /api/items/{id}
+POST /api/items/{id}/close
 ```

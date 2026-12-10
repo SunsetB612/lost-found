@@ -2,17 +2,19 @@
 
 数据库采用 MySQL 8，共 7 张核心表。系统只有一种用户角色，所有登录用户都可以发布失物、发布招领、提交认领和发送站内消息。
 
+`item_matches` 暂作为后续智能匹配功能的预留表，当前完整流程通过用户主动搜索招领信息并直接发起认领完成。
+
 ## 表关系
 
 ```text
 users 1 ── N items
 items 1 ── N item_questions
-items（LOST）N ── N items（FOUND）通过 item_matches
+items（LOST）N ── N items（FOUND）通过 item_matches（预留）
 items（FOUND）1 ── N claim_requests
 users 1 ── N claim_requests
 claim_requests 1 ── N claim_answers
 item_questions 1 ── N claim_answers
-item_matches 1 ── N messages
+claim_requests 1 ── N messages
 ```
 
 ## users
@@ -63,7 +65,7 @@ item_matches 1 ── N messages
 
 ## item_matches
 
-保存失物与招领物品之间的匹配结果。同一对物品只能产生一条匹配记录。
+为后续智能匹配功能预留。当前版本不生成匹配记录，也不向用户展示匹配结果。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -86,7 +88,6 @@ item_matches 1 ── N messages
 | id | BIGINT | 认领申请 ID，主键 |
 | found_item_id | BIGINT | 被认领的招领物品 ID，外键 |
 | claimant_user_id | BIGINT | 认领者 ID，外键 |
-| match_id | BIGINT | 来源匹配记录，可空 |
 | note | TEXT | 认领说明，可空 |
 | status | VARCHAR(20) | 认领状态 |
 | reviewed_at | DATETIME | 审核时间，可空 |
@@ -115,7 +116,7 @@ item_matches 1 ── N messages
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | id | BIGINT | 消息 ID，主键 |
-| match_id | BIGINT | 所属匹配记录，外键 |
+| claim_request_id | BIGINT | 所属认领申请，外键 |
 | sender_user_id | BIGINT | 发送者 ID，外键 |
 | receiver_user_id | BIGINT | 接收者 ID，外键 |
 | content | TEXT | 消息内容 |
