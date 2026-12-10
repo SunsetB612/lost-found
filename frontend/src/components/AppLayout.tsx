@@ -2,10 +2,22 @@ import {
   HomeOutlined,
   PlusOutlined,
 } from '@ant-design/icons'
-import { Avatar, Button, Dropdown, Layout, Menu, Space, Spin } from 'antd'
+import {
+  Avatar,
+  Badge,
+  Button,
+  Dropdown,
+  Layout,
+  Menu,
+  Space,
+  Spin,
+} from 'antd'
 import type { MenuProps } from 'antd'
+import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { api } from '../api/client'
 import { useAuth } from '../auth-context'
+import type { UnreadCount } from '../types'
 
 const { Header, Content } = Layout
 
@@ -13,6 +25,7 @@ function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, loading, logout } = useAuth()
+  const [unreadCount, setUnreadCount] = useState(0)
   const navItems = [
     { key: '/', icon: <HomeOutlined />, label: '寻物首页' },
   ]
@@ -26,10 +39,53 @@ function AppLayout() {
       )
       .at(-1)?.key ?? '/'
 
+  useEffect(() => {
+    if (!user) {
+      return
+    }
+
+    let active = true
+    const loadUnreadCount = () => {
+      api
+        .get<UnreadCount>('/messages/unread-count')
+        .then(({ data }) => {
+          if (active) {
+            setUnreadCount(data.unreadCount)
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setUnreadCount(0)
+          }
+        })
+    }
+    const handleMessagesUpdated = () => loadUnreadCount()
+
+    loadUnreadCount()
+    window.addEventListener('messages-updated', handleMessagesUpdated)
+    const timer = window.setInterval(loadUnreadCount, 30_000)
+
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      window.removeEventListener('messages-updated', handleMessagesUpdated)
+    }
+  }, [user, location.pathname])
+
   const userMenuItems: MenuProps['items'] = [
     { key: '/claims/mine', label: '我的认领' },
     { key: '/claims/received', label: '收到的申请' },
-    { key: '/messages', label: '消息中心' },
+    {
+      key: '/messages',
+      label: (
+        <span className="menu-message-label">
+          消息中心
+          {user && unreadCount > 0 && (
+            <Badge count={unreadCount} overflowCount={99} size="small" />
+          )}
+        </span>
+      ),
+    },
     { key: '/profile', label: '个人中心' },
     { type: 'divider' },
     { key: 'logout', danger: true, label: '退出登录' },

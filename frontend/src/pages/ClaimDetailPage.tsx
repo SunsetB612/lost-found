@@ -229,12 +229,21 @@ function ClaimDetailPage() {
           )}
 
           {claim.status === 'APPROVED' && (
-            <Alert
-              message="认领已通过"
-              description="双方可以进入站内消息约定归还方式。"
-              showIcon
-              type="success"
-            />
+            <Space direction="vertical" size={14} style={{ width: '100%' }}>
+              <Alert
+                message="认领已通过"
+                description="双方可以进入站内消息约定归还方式。"
+                showIcon
+                type="success"
+              />
+              <Button
+                block
+                type="primary"
+                onClick={() => navigate(`/messages?claimId=${claim.id}`)}
+              >
+                进入消息
+              </Button>
+            </Space>
           )}
           {claim.status === 'REJECTED' && (
             <Alert

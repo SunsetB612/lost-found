@@ -13,6 +13,8 @@ export type ClaimStatus =
   | 'REJECTED'
   | 'CANCELLED'
 
+export type MessageType = 'TEXT' | 'IMAGE' | 'SYSTEM'
+
 export interface User {
   id: number
   username: string
@@ -76,6 +78,36 @@ export interface Claim {
   answers: ClaimAnswer[]
   reviewedAt?: string
   createdAt: string
+}
+
+export interface Conversation {
+  claimId: number
+  itemId: number
+  itemTitle: string
+  itemImageUrl?: string
+  otherUserId: number
+  otherUsername: string
+  otherAvatarUrl?: string
+  latestMessage?: string
+  latestMessageAt?: string
+  unreadCount: number
+}
+
+export interface ChatMessage {
+  id: number
+  claimId: number
+  senderId: number
+  senderUsername: string
+  senderAvatarUrl?: string
+  content: string
+  imageUrl?: string
+  messageType: MessageType
+  readAt?: string
+  createdAt: string
+}
+
+export interface UnreadCount {
+  unreadCount: number
 }
 
 export interface ProfileData {
