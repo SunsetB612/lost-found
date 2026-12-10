@@ -74,13 +74,16 @@ class ClaimFlowTests {
             });
         }
         if (ownerUsername != null) {
-            userRepository.findByUsername(ownerUsername).ifPresent(userRepository::delete);
+            userRepository.findByEmail(emailFor(ownerUsername))
+                    .ifPresent(userRepository::delete);
         }
         if (claimantUsername != null) {
-            userRepository.findByUsername(claimantUsername).ifPresent(userRepository::delete);
+            userRepository.findByEmail(emailFor(claimantUsername))
+                    .ifPresent(userRepository::delete);
         }
         if (outsiderUsername != null) {
-            userRepository.findByUsername(outsiderUsername).ifPresent(userRepository::delete);
+            userRepository.findByEmail(emailFor(outsiderUsername))
+                    .ifPresent(userRepository::delete);
         }
     }
 
@@ -194,20 +197,23 @@ class ClaimFlowTests {
     }
 
     private MockHttpSession registerAndLogin(String username) throws Exception {
+        String email = emailFor(username);
         String password = "testpass123";
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "email": "%s",
                                   "username": "%s",
-                                  "password": "%s"
+                                  "password": "%s",
+                                  "confirmPassword": "%s"
                                 }
-                                """.formatted(username, password)))
+                                """.formatted(email, username, password, password)))
                 .andExpect(status().isCreated());
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                        .param("username", username)
+                        .param("email", email)
                         .param("password", password))
                 .andExpect(status().isNoContent())
                 .andReturn();
@@ -219,6 +225,10 @@ class ClaimFlowTests {
                 .toString()
                 .replace("-", "")
                 .substring(0, 10);
+    }
+
+    private String emailFor(String username) {
+        return username + "@example.com";
     }
 
     private Long number(MvcResult result, String path) throws Exception {

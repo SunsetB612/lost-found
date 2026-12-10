@@ -111,8 +111,8 @@ function ClaimDetailPage() {
     )
   }
 
-  const isOwner = user?.username === claim.ownerUsername
-  const isClaimant = user?.username === claim.claimantUsername
+  const isOwner = user?.id === claim.ownerId
+  const isClaimant = user?.id === claim.claimantId
 
   return (
     <>

@@ -182,7 +182,7 @@ public class ClaimService {
     @Transactional
     public ClaimResponse cancel(Long claimId, String username) {
         ClaimRequest claim = getClaim(claimId);
-        if (!claim.getClaimant().getUsername().equals(username)) {
+        if (!claim.getClaimant().getEmail().equals(username)) {
             throw new IllegalArgumentException("只能取消自己的认领申请");
         }
         requirePending(claim);
@@ -248,15 +248,15 @@ public class ClaimService {
 
     private void validateParticipant(ClaimRequest claim, String username) {
         boolean participant =
-                claim.getClaimant().getUsername().equals(username)
-                        || claim.getFoundItem().getUser().getUsername().equals(username);
+                claim.getClaimant().getEmail().equals(username)
+                        || claim.getFoundItem().getUser().getEmail().equals(username);
         if (!participant) {
             throw new IllegalArgumentException("无权查看该认领申请");
         }
     }
 
     private void requireOwner(Item item, String username) {
-        if (!item.getUser().getUsername().equals(username)) {
+        if (!item.getUser().getEmail().equals(username)) {
             throw new IllegalArgumentException("只有招领发布者可以审核申请");
         }
     }
@@ -277,8 +277,8 @@ public class ClaimService {
                 .orElseThrow(() -> new IllegalArgumentException("物品不存在"));
     }
 
-    private User getUser(String username) {
-        return userRepository.findByUsername(username)
+    private User getUser(String email) {
+        return userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在"));
     }
 
