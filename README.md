@@ -74,6 +74,7 @@ Spring: http://localhost:8080
 - 我的发布与编辑自己的物品
 - 直接认领、验证问题回答和发布者审核
 - 我的认领、收到的申请和认领状态流转
+- 个人中心、发布统计和认领概况
 
 ## 认证接口
 
@@ -106,4 +107,10 @@ GET  /api/claims/{id}
 POST /api/claims/{id}/approve
 POST /api/claims/{id}/reject
 POST /api/claims/{id}/cancel
+```
+
+## 个人中心接口
+
+```text
+GET /api/profile
 ```
