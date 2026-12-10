@@ -186,8 +186,8 @@ public class MessageService {
         ClaimRequest claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new IllegalArgumentException("认领申请不存在"));
         boolean participant =
-                claim.getClaimant().getUsername().equals(username)
-                        || claim.getFoundItem().getUser().getUsername().equals(username);
+                claim.getClaimant().getEmail().equals(username)
+                        || claim.getFoundItem().getUser().getEmail().equals(username);
         if (!participant) {
             throw new IllegalArgumentException("无权查看该会话");
         }
@@ -197,8 +197,8 @@ public class MessageService {
         return claim;
     }
 
-    private User getUser(String username) {
-        return userRepository.findByUsername(username)
+    private User getUser(String email) {
+        return userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在"));
     }
 }

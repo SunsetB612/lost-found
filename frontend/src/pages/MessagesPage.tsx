@@ -133,7 +133,7 @@ function MessagesPage() {
 
         const hasUnreadMessages = data.some(
           (chatMessage) =>
-            chatMessage.senderUsername !== user?.username &&
+            chatMessage.senderId !== user?.id &&
             !chatMessage.readAt,
         )
         if (hasUnreadMessages) {
@@ -165,7 +165,7 @@ function MessagesPage() {
       active = false
       window.clearInterval(timer)
     }
-  }, [selectedClaimId, user?.username])
+  }, [selectedClaimId, user?.id])
 
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ block: 'end' })
@@ -320,7 +320,7 @@ function MessagesPage() {
             </div>
           ) : conversations.length === 0 ? (
             <Empty
-              description="还没有可沟通的会话"
+              description="暂无沟通记录"
               image={Empty.PRESENTED_IMAGE_SIMPLE}
             />
           ) : (
@@ -372,8 +372,8 @@ function MessagesPage() {
             <Empty
               description={
                 conversations.length > 0
-                  ? '选择一个会话查看消息'
-                  : '认领通过后，这里会自动生成与对方的会话'
+                  ? '请选择会话查看消息'
+                  : '认领申请通过后，可联系对方处理归还事宜'
               }
               image={Empty.PRESENTED_IMAGE_SIMPLE}
             />
@@ -437,7 +437,7 @@ function MessagesPage() {
                   }
 
                   const ownMessage =
-                    chatMessage.senderUsername === user?.username
+                    chatMessage.senderId === user?.id
                   return (
                     <div
                       className={`chat-message${ownMessage ? ' own' : ''}`}
@@ -453,7 +453,9 @@ function MessagesPage() {
                       )}
                       <div className="chat-message-content">
                         <span className="chat-message-meta">
-                          {ownMessage ? '我' : chatMessage.senderUsername}
+                          <span className="chat-message-sender">
+                            {ownMessage ? '我' : chatMessage.senderUsername}
+                          </span>
                           <time>{messageTime(chatMessage.createdAt)}</time>
                         </span>
                         {chatMessage.messageType === 'IMAGE' &&

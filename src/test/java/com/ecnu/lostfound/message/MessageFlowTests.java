@@ -73,7 +73,8 @@ class MessageFlowTests {
             itemRepository.findById(itemId).ifPresent(itemRepository::delete);
         }
         for (String username : usernames) {
-            userRepository.findByUsername(username).ifPresent(userRepository::delete);
+            userRepository.findByEmail(emailFor(username))
+                    .ifPresent(userRepository::delete);
         }
     }
 
@@ -273,20 +274,23 @@ class MessageFlowTests {
     }
 
     private MockHttpSession registerAndLogin(String username) throws Exception {
+        String email = emailFor(username);
         String password = "testpass123";
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "email": "%s",
                                   "username": "%s",
-                                  "password": "%s"
+                                  "password": "%s",
+                                  "confirmPassword": "%s"
                                 }
-                                """.formatted(username, password)))
+                                """.formatted(email, username, password, password)))
                 .andExpect(status().isCreated());
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                        .param("username", username)
+                        .param("email", email)
                         .param("password", password))
                 .andExpect(status().isNoContent())
                 .andReturn();
@@ -298,6 +302,10 @@ class MessageFlowTests {
                 .toString()
                 .replace("-", "")
                 .substring(0, 8);
+    }
+
+    private String emailFor(String username) {
+        return username + "@example.com";
     }
 
     private Long number(MvcResult result, String path) throws Exception {
