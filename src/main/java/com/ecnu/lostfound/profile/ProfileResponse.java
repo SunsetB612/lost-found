@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 
 public record ProfileResponse(
         Long id,
+        String email,
         String username,
         String avatarUrl,
         UserStatus status,

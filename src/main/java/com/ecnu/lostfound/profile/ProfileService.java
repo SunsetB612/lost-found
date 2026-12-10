@@ -6,12 +6,14 @@ import com.ecnu.lostfound.domain.entity.User;
 import com.ecnu.lostfound.domain.enums.ClaimStatus;
 import com.ecnu.lostfound.domain.enums.ItemStatus;
 import com.ecnu.lostfound.domain.enums.ItemType;
+import com.ecnu.lostfound.file.ImageStorageService;
 import com.ecnu.lostfound.repository.ClaimRequestRepository;
 import com.ecnu.lostfound.repository.ItemRepository;
 import com.ecnu.lostfound.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -22,11 +24,56 @@ public class ProfileService {
     private final UserRepository userRepository;
     private final ItemRepository itemRepository;
     private final ClaimRequestRepository claimRepository;
+    private final ImageStorageService imageStorageService;
 
     @Transactional(readOnly = true)
-    public ProfileResponse getProfile(String username) {
-        User user = userRepository.findByUsername(username)
+    public ProfileResponse getProfile(String email) {
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在"));
+        return buildProfile(user);
+    }
+
+    @Transactional
+    public ProfileResponse updateUsername(
+            String currentEmail,
+            String requestedUsername
+    ) {
+        User user = getUser(currentEmail);
+        String username = requestedUsername.trim();
+        if (user.getUsername().equals(username)) {
+            return buildProfile(user);
+        }
+
+        user.setUsername(username);
+        return buildProfile(userRepository.save(user));
+    }
+
+    @Transactional
+    public ProfileResponse updateAvatar(
+            String email,
+            MultipartFile avatar
+    ) {
+        if (avatar == null || avatar.isEmpty()) {
+            throw new IllegalArgumentException("请选择头像图片");
+        }
+
+        User user = getUser(email);
+        String previousAvatarUrl = user.getAvatarUrl();
+        String avatarUrl = imageStorageService.store(avatar);
+        user.setAvatarUrl(avatarUrl);
+
+        try {
+            ProfileResponse profile =
+                    buildProfile(userRepository.save(user));
+            imageStorageService.delete(previousAvatarUrl);
+            return profile;
+        } catch (RuntimeException exception) {
+            imageStorageService.delete(avatarUrl);
+            throw exception;
+        }
+    }
+
+    private ProfileResponse buildProfile(User user) {
         List<Item> items =
                 itemRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
         List<ClaimRequest> submitted =
@@ -36,6 +83,7 @@ public class ProfileService {
 
         return new ProfileResponse(
                 user.getId(),
+                user.getEmail(),
                 user.getUsername(),
                 user.getAvatarUrl(),
                 user.getStatus(),
@@ -51,6 +99,11 @@ public class ProfileService {
                 received.size(),
                 countClaims(received, ClaimStatus.PENDING)
         );
+    }
+
+    private User getUser(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("用户不存在"));
     }
 
     private int countItems(List<Item> items, ItemType type) {
