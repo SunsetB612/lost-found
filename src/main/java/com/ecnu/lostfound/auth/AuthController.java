@@ -28,6 +28,6 @@ public class AuthController {
 
     @GetMapping("/me")
     public UserResponse me(Authentication authentication) {
-        return authService.getByUsername(authentication.getName());
+        return authService.getByEmail(authentication.getName());
     }
 }

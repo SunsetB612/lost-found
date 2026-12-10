@@ -30,12 +30,12 @@ public class SecurityConfig {
 
     @Bean
     public UserDetailsService userDetailsService(UserRepository userRepository) {
-        return username -> {
-            User user = userRepository.findByUsername(username)
+        return email -> {
+            User user = userRepository.findByEmail(email)
                     .orElseThrow(() -> new UsernameNotFoundException("用户不存在"));
 
             return org.springframework.security.core.userdetails.User
-                    .withUsername(user.getUsername())
+                    .withUsername(user.getEmail())
                     .password(user.getPasswordHash())
                     .disabled(user.getStatus() != UserStatus.ACTIVE)
                     .authorities("ROLE_USER")
@@ -51,13 +51,15 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(form -> form
                         .loginProcessingUrl("/api/auth/login")
+                        .usernameParameter("email")
+                        .passwordParameter("password")
                         .successHandler((request, response, authentication) ->
                                 response.setStatus(204))
                         .failureHandler((request, response, exception) ->
                                 writeError(
                                         response,
                                         HttpServletResponse.SC_UNAUTHORIZED,
-                                        "用户名或密码错误"
+                                        "邮箱或密码错误"
                                 ))
                         .permitAll()
                 )

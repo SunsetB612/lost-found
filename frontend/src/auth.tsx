@@ -52,8 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(
-    async (username: string, password: string) => {
-      const body = new URLSearchParams({ username, password })
+    async (email: string, password: string) => {
+      const body = new URLSearchParams({ email, password })
       await api.post('/auth/login', body, {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(
     async (data: RegisterData) => {
       await api.post('/auth/register', data)
-      await login(data.username, data.password)
+      await login(data.email, data.password)
     },
     [login],
   )

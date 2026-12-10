@@ -17,6 +17,7 @@ export type MessageType = 'TEXT' | 'IMAGE' | 'SYSTEM'
 
 export interface User {
   id: number
+  email: string
   username: string
   avatarUrl?: string
   status: 'ACTIVE' | 'DISABLED'
@@ -32,6 +33,7 @@ export interface ItemSummary {
   location: string
   eventTime: string
   imageUrl?: string
+  imageUrls?: string[]
   status: ItemStatus
   createdAt: string
 }
@@ -112,6 +114,7 @@ export interface UnreadCount {
 
 export interface ProfileData {
   id: number
+  email: string
   username: string
   avatarUrl?: string
   status: 'ACTIVE' | 'DISABLED'

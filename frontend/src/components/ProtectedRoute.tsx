@@ -8,7 +8,7 @@ function ProtectedRoute() {
 
   if (loading) {
     return (
-      <div style={{ display: 'grid', minHeight: '50vh', placeItems: 'center' }}>
+      <div style={{ display: 'grid', minHeight: '100vh', placeItems: 'center' }}>
         <Spin size="large" />
       </div>
     )

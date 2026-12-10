@@ -5,6 +5,7 @@ import com.ecnu.lostfound.domain.enums.UserStatus;
 
 public record UserResponse(
         Long id,
+        String email,
         String username,
         String avatarUrl,
         UserStatus status
@@ -13,6 +14,7 @@ public record UserResponse(
     public static UserResponse from(User user) {
         return new UserResponse(
                 user.getId(),
+                user.getEmail(),
                 user.getUsername(),
                 user.getAvatarUrl(),
                 user.getStatus()

@@ -1,6 +1,6 @@
 package com.ecnu.lostfound.web;
 
-import com.ecnu.lostfound.auth.exception.UsernameAlreadyExistsException;
+import com.ecnu.lostfound.auth.exception.EmailAlreadyExistsException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindException;
@@ -38,9 +38,9 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(errors);
     }
 
-    @ExceptionHandler(UsernameAlreadyExistsException.class)
+    @ExceptionHandler(EmailAlreadyExistsException.class)
     public ResponseEntity<Map<String, String>> handleUsernameConflict(
-            UsernameAlreadyExistsException exception
+            EmailAlreadyExistsException exception
     ) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", exception.getMessage()));

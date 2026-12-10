@@ -12,6 +12,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -34,40 +36,47 @@ class AuthFlowTests {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    private String username;
+    private final List<String> emails = new ArrayList<>();
 
     @AfterEach
     void removeTestUser() {
-        if (username != null) {
-            userRepository.findByUsername(username).ifPresent(userRepository::delete);
-        }
+        emails.forEach(email ->
+                userRepository.findByEmail(email).ifPresent(userRepository::delete)
+        );
     }
 
     @Test
     void registerLoginReadCurrentUserAndLogout() throws Exception {
-        username = "auth_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String username = "auth_" + UUID.randomUUID().toString()
+                .replace("-", "")
+                .substring(0, 12);
+        String email = username + "@example.com";
+        emails.add(email);
         String password = "testpass123";
 
         String registerBody = """
                 {
+                  "email": "%s",
                   "username": "%s",
-                  "password": "%s"
+                  "password": "%s",
+                  "confirmPassword": "%s"
                 }
-                """.formatted(username, password);
+                """.formatted(email, username, password, password);
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerBody))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.username").value(username));
 
-        User storedUser = userRepository.findByUsername(username).orElseThrow();
+        User storedUser = userRepository.findByEmail(email).orElseThrow();
         assertNotEquals(password, storedUser.getPasswordHash());
         assertTrue(passwordEncoder.matches(password, storedUser.getPasswordHash()));
 
         var loginResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                        .param("username", username)
+                        .param("email", email)
                         .param("password", password))
                 .andExpect(status().isNoContent())
                 .andReturn();
@@ -76,6 +85,7 @@ class AuthFlowTests {
 
         mockMvc.perform(get("/api/auth/me").session(session))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.username").value(username));
 
         mockMvc.perform(post("/api/auth/logout").session(session))
@@ -89,9 +99,39 @@ class AuthFlowTests {
     void loginWithUnknownUserReturnsReadableMessage() throws Exception {
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                        .param("username", "user_that_does_not_exist")
+                        .param("email", "missing@example.com")
                         .param("password", "wrong-password"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("用户名或密码错误"));
+                .andExpect(jsonPath("$.message").value("邮箱或密码错误"));
+    }
+
+    @Test
+    void differentEmailsCanUseSameUsername() throws Exception {
+        String username = "duplicate_name";
+        String firstEmail = "first_" + UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 8) + "@example.com";
+        String secondEmail = "second_" + UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 8) + "@example.com";
+        emails.add(firstEmail);
+        emails.add(secondEmail);
+
+        for (String email : List.of(firstEmail, secondEmail)) {
+            mockMvc.perform(post("/api/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {
+                                      "email": "%s",
+                                      "username": "%s",
+                                      "password": "testpass123",
+                                      "confirmPassword": "testpass123"
+                                    }
+                                    """.formatted(email, username)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.username").value(username));
+        }
     }
 }

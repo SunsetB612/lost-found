@@ -18,9 +18,12 @@ import lombok.Setter;
 @Entity
 @Table(
         name = "users",
-        uniqueConstraints = @UniqueConstraint(name = "uk_users_username", columnNames = "username")
+        uniqueConstraints = @UniqueConstraint(name = "uk_users_email", columnNames = "email")
 )
 public class User extends BaseEntity {
+
+    @Column(nullable = false, length = 255)
+    private String email;
 
     @Column(nullable = false, length = 50)
     private String username;
@@ -35,8 +38,13 @@ public class User extends BaseEntity {
     @Column(nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
 
-    public static User create(String username, String passwordHash) {
+    public static User create(
+            String email,
+            String username,
+            String passwordHash
+    ) {
         User user = new User();
+        user.email = email;
         user.username = username;
         user.passwordHash = passwordHash;
         user.status = UserStatus.ACTIVE;

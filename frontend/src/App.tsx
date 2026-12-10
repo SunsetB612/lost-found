@@ -13,11 +13,11 @@ import RegisterPage from './pages/RegisterPage'
 function App() {
   return (
     <Routes>
-      <Route element={<AppLayout />}>
-        <Route index element={<HomePage />} />
-        <Route path="login" element={<LoginPage />} />
-        <Route path="register" element={<RegisterPage />} />
-        <Route element={<ProtectedRoute />}>
+      <Route path="login" element={<LoginPage />} />
+      <Route path="register" element={<RegisterPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppLayout />}>
+          <Route index element={<HomePage />} />
           <Route path="items/new" element={<PublishItemPage />} />
           <Route path="items/:id/edit" element={<PublishItemPage />} />
           <Route
@@ -38,16 +38,16 @@ function App() {
             path="profile"
             element={<ProfilePage />}
           />
+          <Route
+            path="*"
+            element={
+              <PlaceholderPage
+                title="页面不存在"
+                description="你访问的页面可能已经被移动或删除。"
+              />
+            }
+          />
         </Route>
-        <Route
-          path="*"
-          element={
-            <PlaceholderPage
-              title="页面不存在"
-              description="你访问的页面可能已经被移动或删除。"
-            />
-          }
-        />
       </Route>
     </Routes>
   )
