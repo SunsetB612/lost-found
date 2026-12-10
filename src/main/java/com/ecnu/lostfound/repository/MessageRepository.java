@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface MessageRepository extends JpaRepository<Message, Long> {
 
-    List<Message> findByMatchIdOrderByCreatedAtAsc(Long matchId);
+    List<Message> findByClaimRequestIdOrderByCreatedAtAsc(Long claimRequestId);
 
     long countByReceiverIdAndReadAtIsNull(Long receiverId);
 }

@@ -51,13 +51,6 @@ public class ClaimRequest extends BaseEntity {
     )
     private User claimant;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(
-            name = "match_id",
-            foreignKey = @ForeignKey(name = "fk_claim_requests_match")
-    )
-    private ItemMatch match;
-
     @Column(columnDefinition = "TEXT")
     private String note;
 

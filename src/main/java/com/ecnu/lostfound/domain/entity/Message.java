@@ -29,7 +29,7 @@ import java.time.LocalDateTime;
 @Table(
         name = "messages",
         indexes = {
-                @Index(name = "idx_messages_match_created", columnList = "match_id,created_at"),
+                @Index(name = "idx_messages_claim_created", columnList = "claim_request_id,created_at"),
                 @Index(name = "idx_messages_receiver_read", columnList = "receiver_user_id,read_at")
         }
 )
@@ -41,11 +41,11 @@ public class Message {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
-            name = "match_id",
+            name = "claim_request_id",
             nullable = false,
-            foreignKey = @ForeignKey(name = "fk_messages_match")
+            foreignKey = @ForeignKey(name = "fk_messages_claim")
     )
-    private ItemMatch match;
+    private ClaimRequest claimRequest;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
