@@ -4,6 +4,7 @@ import com.ecnu.lostfound.domain.entity.Item;
 import com.ecnu.lostfound.file.ImageStorageService;
 import com.ecnu.lostfound.repository.ClaimRequestRepository;
 import com.ecnu.lostfound.repository.ItemRepository;
+import com.ecnu.lostfound.repository.MessageRepository;
 import com.ecnu.lostfound.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
@@ -42,6 +43,9 @@ class ClaimFlowTests {
     private ItemRepository itemRepository;
 
     @Autowired
+    private MessageRepository messageRepository;
+
+    @Autowired
     private UserRepository userRepository;
 
     @Autowired
@@ -56,7 +60,12 @@ class ClaimFlowTests {
     @AfterEach
     void cleanUp() {
         if (claimId != null) {
-            claimRepository.findById(claimId).ifPresent(claimRepository::delete);
+            claimRepository.findById(claimId).ifPresent(claim -> {
+                messageRepository.deleteAll(
+                        messageRepository.findByClaimRequestIdOrderByCreatedAtAsc(claimId)
+                );
+                claimRepository.delete(claim);
+            });
         }
         if (itemId != null) {
             itemRepository.findById(itemId).ifPresent(item -> {

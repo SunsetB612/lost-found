@@ -8,13 +8,16 @@ import com.ecnu.lostfound.domain.entity.ClaimAnswer;
 import com.ecnu.lostfound.domain.entity.ClaimRequest;
 import com.ecnu.lostfound.domain.entity.Item;
 import com.ecnu.lostfound.domain.entity.ItemQuestion;
+import com.ecnu.lostfound.domain.entity.Message;
 import com.ecnu.lostfound.domain.entity.User;
 import com.ecnu.lostfound.domain.enums.ClaimStatus;
 import com.ecnu.lostfound.domain.enums.ItemStatus;
 import com.ecnu.lostfound.domain.enums.ItemType;
+import com.ecnu.lostfound.domain.enums.MessageType;
 import com.ecnu.lostfound.repository.ClaimRequestRepository;
 import com.ecnu.lostfound.repository.ItemQuestionRepository;
 import com.ecnu.lostfound.repository.ItemRepository;
+import com.ecnu.lostfound.repository.MessageRepository;
 import com.ecnu.lostfound.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,6 +37,7 @@ public class ClaimService {
     private final ClaimRequestRepository claimRepository;
     private final ItemRepository itemRepository;
     private final ItemQuestionRepository questionRepository;
+    private final MessageRepository messageRepository;
     private final UserRepository userRepository;
 
     @Transactional(readOnly = true)
@@ -141,7 +145,15 @@ public class ClaimService {
 
         item.setStatus(ItemStatus.AWAITING_RETURN);
         itemRepository.save(item);
-        return ClaimResponse.from(claimRepository.save(claim));
+        ClaimRequest saved = claimRepository.save(claim);
+        messageRepository.save(Message.create(
+                saved,
+                item.getUser(),
+                saved.getClaimant(),
+                "认领申请已通过，现在可以通过站内消息沟通归还方式。",
+                MessageType.SYSTEM
+        ));
+        return ClaimResponse.from(saved);
     }
 
     @Transactional

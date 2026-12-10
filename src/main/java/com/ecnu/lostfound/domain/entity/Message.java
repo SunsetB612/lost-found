@@ -66,6 +66,9 @@ public class Message {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "message_type", nullable = false, length = 20)
     private MessageType messageType = MessageType.TEXT;
@@ -79,5 +82,38 @@ public class Message {
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
+    }
+
+    public static Message create(
+            ClaimRequest claimRequest,
+            User sender,
+            User receiver,
+            String content,
+            MessageType messageType
+    ) {
+        Message message = new Message();
+        message.claimRequest = claimRequest;
+        message.sender = sender;
+        message.receiver = receiver;
+        message.content = content;
+        message.messageType = messageType;
+        return message;
+    }
+
+    public static Message createImage(
+            ClaimRequest claimRequest,
+            User sender,
+            User receiver,
+            String imageUrl
+    ) {
+        Message message = create(
+                claimRequest,
+                sender,
+                receiver,
+                "图片",
+                MessageType.IMAGE
+        );
+        message.imageUrl = imageUrl;
+        return message;
     }
 }
