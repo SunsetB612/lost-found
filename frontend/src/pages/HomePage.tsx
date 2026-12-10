@@ -16,7 +16,6 @@ import { useNavigate } from 'react-router-dom'
 import { api, getApiErrorMessage } from '../api/client'
 import ItemCard from '../components/ItemCard'
 import ItemDetailModal from '../components/ItemDetailModal'
-import PageHeading from '../components/PageHeading'
 import { categoryOptions } from '../constants'
 import type { ItemSummary, PageResponse } from '../types'
 
@@ -97,11 +96,6 @@ function HomePage() {
 
   return (
     <>
-      <PageHeading
-        description="按物品、地点或日期寻找线索；未公开的验证细节和联系方式不会出现在公开列表。"
-        title="校园寻物"
-      />
-
       <Card className="search-panel">
         <div className="search-form">
           <Input
@@ -160,7 +154,9 @@ function HomePage() {
         </div>
       </Card>
 
-      <div className="result-summary">找到 {result?.totalElements ?? 0} 条记录</div>
+      <div className="result-summary">
+        找到 <strong>{result?.totalElements ?? 0}</strong> 条记录
+      </div>
 
       {error && <Alert message={error} showIcon type="error" />}
 

@@ -27,7 +27,7 @@ function AppLayout() {
   const { user, loading, logout } = useAuth()
   const [unreadCount, setUnreadCount] = useState(0)
   const navItems = [
-    { key: '/', icon: <HomeOutlined />, label: '寻物首页' },
+    { key: '/', icon: <HomeOutlined />, label: '首页' },
   ]
   const selectedKey =
     navItems
@@ -85,14 +85,14 @@ function AppLayout() {
 
   const handleUserMenuClick = ({ key }: { key: string }) => {
     if (key === 'logout') {
-      void logout().finally(() => navigate('/'))
+      void logout().finally(() => navigate('/login', { replace: true }))
       return
     }
     navigate(key)
   }
 
   return (
-    <Layout className="app-shell">
+    <Layout className="app-shell inner-page">
       <Header className="app-header">
         <Link className="brand" to="/">
           <span className="brand-mark" aria-hidden="true">
@@ -110,23 +110,23 @@ function AppLayout() {
         />
 
         <div className="header-actions">
-          <div className="header-action-group">
-            <Dropdown
-              menu={{
-                items: publishMenuItems,
-                onClick: ({ key }) => navigate(`/items/new?type=${key}`),
-              }}
-              placement="bottomLeft"
-            >
-              <Button
-                className="header-publish-button"
-                icon={<PlusOutlined />}
-                type="primary"
+          {user && (
+            <div className="header-action-group">
+              <Dropdown
+                menu={{
+                  items: publishMenuItems,
+                  onClick: ({ key }) => navigate(`/items/new?type=${key}`),
+                }}
+                placement="bottomLeft"
               >
-                发布
-              </Button>
-            </Dropdown>
-            {user && (
+                <Button
+                  className="header-publish-button"
+                  icon={<PlusOutlined />}
+                  type="primary"
+                >
+                  发布
+                </Button>
+              </Dropdown>
               <Button
                 aria-label="消息中心"
                 className="header-message-button"
@@ -144,34 +144,36 @@ function AppLayout() {
               >
                 <span className="header-message-text">消息</span>
               </Button>
+            </div>
+          )}
+          {user && <span className="header-action-divider" />}
+          <div className="header-auth-group">
+            {loading ? (
+              <Spin size="small" />
+            ) : user ? (
+              <Dropdown
+                menu={{
+                  items: userMenuItems,
+                  onClick: handleUserMenuClick,
+                }}
+                placement="bottomLeft"
+              >
+                <Button className="header-user-button" type="text">
+                  <Avatar size={28} src={user.avatarUrl}>
+                    {user.username.slice(0, 1)}
+                  </Avatar>
+                  <span className="header-username">{user.username}</span>
+                </Button>
+              </Dropdown>
+            ) : (
+              <>
+                <Button onClick={() => navigate('/login')}>登录</Button>
+                <Button type="primary" onClick={() => navigate('/register')}>
+                  注册
+                </Button>
+              </>
             )}
           </div>
-          {user && <span className="header-action-divider" />}
-          {loading ? (
-            <Spin size="small" />
-          ) : user ? (
-            <Dropdown
-              menu={{
-                items: userMenuItems,
-                onClick: handleUserMenuClick,
-              }}
-              placement="bottomLeft"
-            >
-              <Button className="header-user-button" type="text">
-                <Avatar size={28} src={user.avatarUrl}>
-                  {user.username.slice(0, 1)}
-                </Avatar>
-                <span className="header-username">{user.username}</span>
-              </Button>
-            </Dropdown>
-          ) : (
-            <>
-              <Button onClick={() => navigate('/login')}>登录</Button>
-              <Button type="primary" onClick={() => navigate('/register')}>
-                注册
-              </Button>
-            </>
-          )}
         </div>
       </Header>
 
