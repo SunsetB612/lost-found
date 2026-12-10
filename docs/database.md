@@ -1,6 +1,6 @@
 # 数据库表说明
 
-数据库采用 MySQL 8，共 7 张核心表。系统只有一种用户角色，所有登录用户都可以发布失物、发布招领、提交认领和发送站内消息。
+数据库采用 MySQL 8，共 8 张核心表。系统只有一种用户角色，所有登录用户都可以发布失物、发布招领、提交认领和发送站内消息。
 
 `item_matches` 暂作为后续智能匹配功能的预留表，当前完整流程通过用户主动搜索招领信息并直接发起认领完成。
 
@@ -9,6 +9,7 @@
 ```text
 users 1 ── N items
 items 1 ── N item_questions
+items 1 ── N item_images
 items（LOST）N ── N items（FOUND）通过 item_matches（预留）
 items（FOUND）1 ── N claim_requests
 users 1 ── N claim_requests
@@ -39,14 +40,14 @@ claim_requests 1 ── N messages
 |---|---|---|
 | id | BIGINT | 物品 ID，主键 |
 | user_id | BIGINT | 发布者 ID，外键 |
-| title | VARCHAR(120) | 物品标题 |
+| title | VARCHAR(50) | 物品标题 |
 | description | TEXT | 公开描述 |
 | type | VARCHAR(10) | `LOST` 或 `FOUND` |
 | category | VARCHAR(50) | 物品类别 |
 | color | VARCHAR(30) | 物品颜色，可空 |
 | location | VARCHAR(100) | 丢失或拾取地点 |
 | event_time | DATETIME | 丢失或拾取时间 |
-| image_url | VARCHAR(500) | 物品主图地址，可空 |
+| image_url | VARCHAR(500) | 物品主图地址，可空，对应图片列表第一张 |
 | status | VARCHAR(20) | 物品状态 |
 | created_at | DATETIME | 创建时间 |
 | updated_at | DATETIME | 更新时间 |
@@ -62,6 +63,18 @@ claim_requests 1 ── N messages
 | question_text | VARCHAR(500) | 验证问题 |
 | sort_order | INT | 展示顺序 |
 | created_at | DATETIME | 创建时间 |
+
+## item_images
+
+保存物品的多张图片，每条物品最多 5 张，`sort_order` 决定展示顺序。
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | BIGINT | 图片 ID，主键 |
+| item_id | BIGINT | 所属物品 ID，外键 |
+| image_url | VARCHAR(500) | 图片地址 |
+| sort_order | INT | 展示顺序 |
+| created_at | DATETIME | 上传时间 |
 
 ## item_matches
 
@@ -186,6 +199,7 @@ PENDING → CANCELLED
 ## 业务约束
 
 - 同一个用户可以同时发布 `LOST` 和 `FOUND` 物品。
+- 每条物品最多上传 5 张图片，第一张作为列表主图。
 - 同一对失物和招领物品只能有一条匹配记录。
 - 只有 `FOUND` 物品的发布者需要设置认领验证问题。
 - 一个招领物品可以收到多份认领申请，但最终只能批准一份。
