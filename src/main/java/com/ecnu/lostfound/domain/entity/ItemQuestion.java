@@ -54,4 +54,11 @@ public class ItemQuestion {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
+
+    public static ItemQuestion create(String questionText, int sortOrder) {
+        ItemQuestion question = new ItemQuestion();
+        question.questionText = questionText;
+        question.sortOrder = sortOrder;
+        return question;
+    }
 }

@@ -74,6 +74,12 @@ public class SecurityConfig {
                                 "/api/auth/register",
                                 "/api/auth/login"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/items/mine").authenticated()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/items",
+                                "/api/items/*"
+                        ).permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll()
                 )

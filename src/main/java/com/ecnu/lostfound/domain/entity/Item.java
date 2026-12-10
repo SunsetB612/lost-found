@@ -78,4 +78,11 @@ public class Item extends BaseEntity {
 
     @OneToMany(mappedBy = "item", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ItemQuestion> questions = new ArrayList<>();
+
+    public static Item create(User user) {
+        Item item = new Item();
+        item.user = user;
+        item.status = ItemStatus.OPEN;
+        return item;
+    }
 }
