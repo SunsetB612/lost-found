@@ -1,7 +1,6 @@
 import {
   FileTextOutlined,
   HomeOutlined,
-  MessageOutlined,
   PlusOutlined,
 } from '@ant-design/icons'
 import { Avatar, Button, Dropdown, Layout, Menu, Space, Spin } from 'antd'
@@ -11,16 +10,22 @@ import { useAuth } from '../auth-context'
 
 const { Header, Content } = Layout
 
-const navItems = [
-  { key: '/', icon: <HomeOutlined />, label: '寻物首页' },
-  { key: '/my/items', icon: <FileTextOutlined />, label: '我的发布' },
-  { key: '/messages', icon: <MessageOutlined />, label: '消息' },
-]
-
 function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, loading, logout } = useAuth()
+  const navItems = [
+    { key: '/', icon: <HomeOutlined />, label: '寻物首页' },
+    ...(user
+      ? [
+          {
+            key: '/my/items',
+            icon: <FileTextOutlined />,
+            label: '我的发布',
+          },
+        ]
+      : []),
+  ]
   const selectedKey =
     navItems
       .filter(
@@ -33,6 +38,7 @@ function AppLayout() {
 
   const userMenuItems: MenuProps['items'] = [
     { key: '/my/items', label: '我的发布' },
+    { key: '/claims/mine', label: '我的认领' },
     { key: '/claims/received', label: '收到的申请' },
     { key: '/messages', label: '消息中心' },
     { key: '/profile', label: '个人中心' },

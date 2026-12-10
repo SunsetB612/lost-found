@@ -14,6 +14,7 @@ function MyItemsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedItemId, setSelectedItemId] = useState<number | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -38,7 +39,7 @@ function MyItemsPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [refreshKey])
 
   return (
     <>
@@ -90,6 +91,7 @@ function MyItemsPage() {
 
       <ItemDetailModal
         itemId={selectedItemId}
+        onChanged={() => setRefreshKey((value) => value + 1)}
         onClose={() => setSelectedItemId(null)}
       />
     </>

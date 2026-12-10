@@ -6,7 +6,6 @@ import {
 import { Card, Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import type { ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
   categoryLabels,
   statusColors,
@@ -20,25 +19,15 @@ const { Paragraph, Text, Title } = Typography
 interface ItemCardProps {
   item: ItemSummary
   action?: ReactNode
-  onSelect?: (itemId: number) => void
+  onSelect: (itemId: number) => void
 }
 
 function ItemCard({ item, action, onSelect }: ItemCardProps) {
-  const navigate = useNavigate()
-
-  const openItem = () => {
-    if (onSelect) {
-      onSelect(item.id)
-      return
-    }
-    navigate(`/items/${item.id}`)
-  }
-
   return (
     <Card
       className="item-card"
       hoverable
-      onClick={openItem}
+      onClick={() => onSelect(item.id)}
     >
       <div className={`item-cover ${item.type.toLowerCase()}`}>
         {item.imageUrl ? (

@@ -132,9 +132,9 @@ function PublishItemPage() {
               'Content-Type': 'multipart/form-data',
             },
           })
-      const { data } = await request
+      await request
       message.success(isEditing ? '修改成功' : '发布成功')
-      navigate(`/items/${data.id}`, { replace: true })
+      navigate('/my/items', { replace: true })
     } catch (requestError) {
       message.error(getApiErrorMessage(requestError, '发布失败，请稍后重试'))
     } finally {

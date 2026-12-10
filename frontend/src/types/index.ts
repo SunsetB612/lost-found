@@ -1,6 +1,11 @@
 export type ItemType = 'LOST' | 'FOUND'
 
-export type ItemStatus = 'OPEN' | 'CLAIMING' | 'RESOLVED' | 'CLOSED'
+export type ItemStatus =
+  | 'OPEN'
+  | 'CLAIMING'
+  | 'AWAITING_RETURN'
+  | 'RESOLVED'
+  | 'CLOSED'
 
 export type ClaimStatus =
   | 'PENDING'
@@ -32,6 +37,7 @@ export interface ItemSummary {
 export interface ItemDetail extends ItemSummary {
   ownerId: number
   ownerUsername: string
+  ownerAvatarUrl?: string
   questions: string[]
   updatedAt: string
 }
@@ -42,6 +48,34 @@ export interface PageResponse<T> {
   size: number
   totalElements: number
   totalPages: number
+}
+
+export interface ClaimQuestion {
+  id: number
+  questionText: string
+}
+
+export interface ClaimAnswer {
+  questionId: number
+  questionText: string
+  answerText: string
+}
+
+export interface Claim {
+  id: number
+  itemId: number
+  itemTitle: string
+  itemImageUrl?: string
+  ownerId: number
+  ownerUsername: string
+  claimantId: number
+  claimantUsername: string
+  note?: string
+  status: ClaimStatus
+  rejectReason?: string
+  answers: ClaimAnswer[]
+  reviewedAt?: string
+  createdAt: string
 }
 
 export interface MatchCandidate {

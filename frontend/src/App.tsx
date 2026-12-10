@@ -1,8 +1,9 @@
 import { Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import ProtectedRoute from './components/ProtectedRoute'
+import ClaimDetailPage from './pages/ClaimDetailPage'
+import ClaimsPage from './pages/ClaimsPage'
 import HomePage from './pages/HomePage'
-import ItemDetailPage from './pages/ItemDetailPage'
 import LoginPage from './pages/LoginPage'
 import MyItemsPage from './pages/MyItemsPage'
 import PlaceholderPage from './pages/PlaceholderPage'
@@ -16,20 +17,16 @@ function App() {
         <Route index element={<HomePage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
-        <Route path="items/:id" element={<ItemDetailPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="items/new" element={<PublishItemPage />} />
           <Route path="items/:id/edit" element={<PublishItemPage />} />
           <Route path="my/items" element={<MyItemsPage />} />
           <Route
             path="claims/received"
-            element={
-              <PlaceholderPage
-                title="收到的认领申请"
-                description="这里将展示认领者的说明和验证问题答案。"
-              />
-            }
+            element={<ClaimsPage mode="received" />}
           />
+          <Route path="claims/mine" element={<ClaimsPage mode="mine" />} />
+          <Route path="claims/:id" element={<ClaimDetailPage />} />
           <Route
             path="messages"
             element={

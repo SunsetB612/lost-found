@@ -32,7 +32,7 @@ const defaultFilters: Filters = {
   q: '',
   category: 'ALL',
   type: 'ALL',
-  status: 'OPEN',
+  status: 'ALL',
 }
 
 function HomePage() {
@@ -45,6 +45,7 @@ function HomePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedItemId, setSelectedItemId] = useState<number | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -62,6 +63,7 @@ function HomePage() {
             appliedFilters.status === 'ALL'
               ? undefined
               : appliedFilters.status,
+          includeClaiming: appliedFilters.status === 'OPEN' ? true : undefined,
           page,
           size: 12,
         },
@@ -85,7 +87,7 @@ function HomePage() {
     return () => {
       active = false
     }
-  }, [appliedFilters, page])
+  }, [appliedFilters, page, refreshKey])
 
   const applySearch = () => {
     setLoading(true)
@@ -113,12 +115,6 @@ function HomePage() {
         description="按物品、地点或日期寻找线索；未公开的验证细节和联系方式不会出现在公开列表。"
         title="校园寻物"
       />
-
-      <p className="overview-line">
-        当前结果 <strong>{result?.totalElements ?? 0}</strong>
-        <span>·</span>
-        进行中的遗失和招领会优先展示
-      </p>
 
       <Card className="search-panel">
         <Space size={10} wrap>
@@ -227,6 +223,7 @@ function HomePage() {
 
       <ItemDetailModal
         itemId={selectedItemId}
+        onChanged={() => setRefreshKey((value) => value + 1)}
         onClose={() => setSelectedItemId(null)}
       />
     </>

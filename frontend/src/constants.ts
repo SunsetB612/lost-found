@@ -1,4 +1,4 @@
-import type { ItemStatus, ItemType } from './types'
+import type { ClaimStatus, ItemStatus, ItemType } from './types'
 
 export const categoryOptions = [
   { value: 'ELECTRONICS', label: '电子设备' },
@@ -48,6 +48,7 @@ export const typeLabels: Record<ItemType, string> = {
 export const statusLabels: Record<ItemStatus, string> = {
   OPEN: '进行中',
   CLAIMING: '认领中',
+  AWAITING_RETURN: '待归还',
   RESOLVED: '已完成',
   CLOSED: '已关闭',
 }
@@ -55,6 +56,21 @@ export const statusLabels: Record<ItemStatus, string> = {
 export const statusColors: Record<ItemStatus, string> = {
   OPEN: 'green',
   CLAIMING: 'blue',
+  AWAITING_RETURN: 'gold',
   RESOLVED: 'cyan',
   CLOSED: 'default',
+}
+
+export const claimStatusLabels: Record<ClaimStatus, string> = {
+  PENDING: '等待审核',
+  APPROVED: '已通过',
+  REJECTED: '已拒绝',
+  CANCELLED: '已取消',
+}
+
+export const claimStatusColors: Record<ClaimStatus, string> = {
+  PENDING: 'processing',
+  APPROVED: 'success',
+  REJECTED: 'error',
+  CANCELLED: 'default',
 }

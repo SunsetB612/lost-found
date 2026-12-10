@@ -1,10 +1,14 @@
 import {
+  EditOutlined,
   EnvironmentOutlined,
   InboxOutlined,
   SearchOutlined,
+  StopOutlined,
 } from '@ant-design/icons'
 import {
   Alert,
+  App,
+  Avatar,
   Button,
   Modal,
   Space,
@@ -17,6 +21,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, getApiErrorMessage } from '../api/client'
 import { useAuth } from '../auth-context'
+import ClaimFormModal from './ClaimFormModal'
 import {
   categoryLabels,
   statusColors,
@@ -25,20 +30,27 @@ import {
 } from '../constants'
 import type { ItemDetail } from '../types'
 
-const { Paragraph, Title } = Typography
+const { Title } = Typography
 
 interface ItemDetailModalProps {
   itemId: number | null
   onClose: () => void
+  onChanged?: () => void
 }
 
-function ItemDetailModal({ itemId, onClose }: ItemDetailModalProps) {
+function ItemDetailModal({
+  itemId,
+  onClose,
+  onChanged,
+}: ItemDetailModalProps) {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { message, modal } = App.useApp()
   const [item, setItem] = useState<ItemDetail | null>(null)
   const [error, setError] = useState<{ id: number; message: string } | null>(
     null,
   )
+  const [claimOpen, setClaimOpen] = useState(false)
 
   useEffect(() => {
     if (itemId === null) {
@@ -73,57 +85,97 @@ function ItemDetailModal({ itemId, onClose }: ItemDetailModalProps) {
   const loading =
     itemId !== null && item?.id !== itemId && !currentError
 
+  const handleClose = () => {
+    setClaimOpen(false)
+    onClose()
+  }
+
+  const closeItem = () => {
+    if (!item) {
+      return
+    }
+    modal.confirm({
+      title: '关闭这条发布？',
+      content: '关闭后将不再作为有效信息展示。',
+      okText: '确认',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          const { data } = await api.post<ItemDetail>(
+            `/items/${item.id}/close`,
+          )
+          setItem(data)
+          onChanged?.()
+          message.success('已关闭')
+        } catch (requestError) {
+          message.error(getApiErrorMessage(requestError, '关闭失败'))
+        }
+      },
+    })
+  }
+
   return (
-    <Modal
-      centered
-      closable
-      className="item-detail-modal"
-      destroyOnHidden
-      footer={null}
-      onCancel={onClose}
-      open={itemId !== null}
-      width={980}
-    >
-      {loading ? (
-        <div className="detail-modal-loading">
-          <Spin size="large" />
-        </div>
-      ) : currentError ? (
-        <Alert message={currentError} showIcon type="error" />
-      ) : item ? (
-        <div className="detail-modal-body">
-          <div className={`detail-modal-media ${item.type.toLowerCase()}`}>
-            {item.imageUrl ? (
-              <img
-                alt={item.title}
-                className="detail-modal-image"
-                src={item.imageUrl}
-              />
-            ) : (
-              <span className="detail-modal-placeholder">
-                {item.type === 'LOST' ? (
-                  <SearchOutlined />
-                ) : (
-                  <InboxOutlined />
-                )}
-              </span>
-            )}
+    <>
+      <Modal
+        centered
+        closable={false}
+        className="item-detail-modal"
+        destroyOnHidden
+        footer={null}
+        onCancel={handleClose}
+        open={itemId !== null}
+        width={920}
+      >
+        {loading ? (
+          <div className="detail-modal-loading">
+            <Spin size="large" />
           </div>
+        ) : currentError ? (
+          <Alert message={currentError} showIcon type="error" />
+        ) : item ? (
+          <>
+            <div className="detail-modal-shell">
+            <div className="detail-modal-body">
+              <div className={`detail-modal-media ${item.type.toLowerCase()}`}>
+                <div className="detail-modal-image-wrap">
+                  {item.imageUrl ? (
+                    <img
+                      alt={item.title}
+                      className="detail-modal-image"
+                      src={item.imageUrl}
+                    />
+                  ) : (
+                    <span className="detail-modal-placeholder">
+                      {item.type === 'LOST' ? (
+                        <SearchOutlined />
+                      ) : (
+                        <InboxOutlined />
+                      )}
+                    </span>
+                  )}
+                </div>
+              </div>
 
-          <div className="detail-modal-content">
-            <Space size={8}>
-              <Tag color={item.type === 'LOST' ? 'orange' : 'green'}>
-                {typeLabels[item.type]}
-              </Tag>
-              <Tag color={statusColors[item.status]}>
-                {statusLabels[item.status]}
-              </Tag>
-            </Space>
-
-            <Title level={2}>{item.title}</Title>
-            <Paragraph type="secondary">
-              由 {item.ownerUsername} 发布
-            </Paragraph>
+              <div className="detail-modal-content">
+              <div className="detail-modal-heading">
+                <div className="detail-modal-owner">
+                  <Avatar size={28} src={item.ownerAvatarUrl}>
+                    {item.ownerUsername.slice(0, 1).toUpperCase()}
+                  </Avatar>
+                  <span>{item.ownerUsername}</span>
+                </div>
+                <Title level={2}>{item.title}</Title>
+                <div className="detail-modal-tags">
+                  <Space size={8} wrap>
+                    <Tag color={item.type === 'LOST' ? 'orange' : 'green'}>
+                      {typeLabels[item.type]}
+                    </Tag>
+                    <Tag color={statusColors[item.status]}>
+                      {statusLabels[item.status]}
+                    </Tag>
+                  </Space>
+                </div>
+              </div>
 
             <div className="detail-modal-meta">
               <span className="detail-location">
@@ -162,28 +214,82 @@ function ItemDetailModal({ itemId, onClose }: ItemDetailModalProps) {
               </div>
             )}
 
-            <div className="detail-modal-actions">
-              {!isOwner && item.type === 'FOUND' && item.status === 'OPEN' && (
-                <Button disabled type="primary">
-                  认领功能将在下一阶段开放
-                </Button>
-              )}
-              {isOwner && (
-                <Button
-                  type="primary"
-                  onClick={() => {
-                    onClose()
-                    navigate(`/items/${item.id}`)
-                  }}
-                >
-                  打开管理详情
-                </Button>
-              )}
+              <div className="detail-modal-actions">
+                {!user &&
+                  item.type === 'FOUND' &&
+                  item.status === 'OPEN' && (
+                    <Button
+                      type="primary"
+                      onClick={() => {
+                        onClose()
+                        navigate('/login', {
+                          state: { from: '/' },
+                        })
+                      }}
+                    >
+                      登录后申请认领
+                    </Button>
+                  )}
+                {user &&
+                  !isOwner &&
+                  item.type === 'FOUND' &&
+                  item.status === 'OPEN' && (
+                    <Button
+                      type="primary"
+                      onClick={() => setClaimOpen(true)}
+                    >
+                      申请认领
+                    </Button>
+                  )}
+                {user &&
+                  !isOwner &&
+                  item.type === 'FOUND' &&
+                  item.status === 'CLAIMING' && (
+                    <Button type="primary" onClick={() => setClaimOpen(true)}>
+                      继续申请认领
+                    </Button>
+                  )}
+                {isOwner && item.status !== 'CLOSED' && (
+                  <>
+                    <Button
+                      icon={<EditOutlined />}
+                      onClick={() => {
+                        onClose()
+                        navigate(`/items/${item.id}/edit`)
+                      }}
+                    >
+                      编辑
+                    </Button>
+                    <Button
+                      danger
+                      icon={<StopOutlined />}
+                      onClick={closeItem}
+                    >
+                      关闭
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      ) : null}
-    </Modal>
+          </div>
+          </>
+        ) : null}
+      </Modal>
+
+      {claimOpen && item && (
+        <ClaimFormModal
+          itemId={item.id}
+          itemTitle={item.title}
+          onClose={() => setClaimOpen(false)}
+          onSubmitted={(claim) => {
+            setClaimOpen(false)
+            onClose()
+            navigate(`/claims/${claim.id}`)
+          }}
+        />
+      )}
+    </>
   )
 }
 
