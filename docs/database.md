@@ -139,13 +139,14 @@ claim_requests 1 ── N messages
 |---|---|
 | OPEN | 正常发布，可参与匹配 |
 | CLAIMING | 正在处理认领申请 |
+| AWAITING_RETURN | 已确认认领，等待线下归还 |
 | RESOLVED | 物品已找回或已归还 |
 | CLOSED | 发布者关闭或内容失效 |
 
 建议流转：
 
 ```text
-OPEN → CLAIMING → RESOLVED
+OPEN → CLAIMING → AWAITING_RETURN → RESOLVED
 OPEN / CLAIMING → CLOSED
 ```
 

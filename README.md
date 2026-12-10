@@ -72,6 +72,8 @@ Spring: http://localhost:8080
 - 登录认证集成测试
 - 物品发布、图片上传、分页搜索、详情和关闭
 - 我的发布与编辑自己的物品
+- 直接认领、验证问题回答和发布者审核
+- 我的认领、收到的申请和认领状态流转
 
 ## 认证接口
 
@@ -91,4 +93,17 @@ GET  /api/items/{id}
 GET  /api/items/mine
 PUT  /api/items/{id}
 POST /api/items/{id}/close
+```
+
+## 认领接口
+
+```text
+GET  /api/items/{id}/claim-questions
+POST /api/items/{id}/claims
+GET  /api/claims/mine
+GET  /api/claims/received
+GET  /api/claims/{id}
+POST /api/claims/{id}/approve
+POST /api/claims/{id}/reject
+POST /api/claims/{id}/cancel
 ```
