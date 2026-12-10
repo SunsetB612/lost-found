@@ -111,7 +111,7 @@ claim_requests 1 ── N messages
 
 ## messages
 
-保存匹配双方之间的站内消息。
+保存认领双方在认领通过后的站内消息。发送者和接收者必须属于同一条已通过的认领申请。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -120,6 +120,7 @@ claim_requests 1 ── N messages
 | sender_user_id | BIGINT | 发送者 ID，外键 |
 | receiver_user_id | BIGINT | 接收者 ID，外键 |
 | content | TEXT | 消息内容 |
+| image_url | VARCHAR(500) | 图片消息地址，可空 |
 | message_type | VARCHAR(20) | 消息类型 |
 | read_at | DATETIME | 阅读时间，可空 |
 | created_at | DATETIME | 发送时间 |
@@ -172,6 +173,7 @@ PENDING → CANCELLED
 | 值 | 含义 |
 |---|---|
 | TEXT | 用户发送的普通文本消息 |
+| IMAGE | 用户发送的图片消息 |
 | SYSTEM | 系统生成的状态通知 |
 
 ### UserStatus
@@ -188,4 +190,7 @@ PENDING → CANCELLED
 - 只有 `FOUND` 物品的发布者需要设置认领验证问题。
 - 一个招领物品可以收到多份认领申请，但最终只能批准一份。
 - 认领通过后，应同时更新对应的失物和招领物品状态。
+- 只有状态为 `APPROVED` 的认领双方可以发送和查看站内消息。
+- 消息接收方由服务端根据认领关系确定，客户端不能指定接收者。
+- 标记已读只影响当前用户作为接收方的消息。
 - 不单独设置管理员表，违规数据通过数据库直接调整状态或清理。

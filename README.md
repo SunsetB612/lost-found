@@ -75,6 +75,7 @@ Spring: http://localhost:8080
 - 直接认领、验证问题回答和发布者审核
 - 我的认领、收到的申请和认领状态流转
 - 个人中心、发布统计和认领概况
+- 认领通过后的站内消息、会话列表和未读状态
 
 ## 认证接口
 
@@ -114,3 +115,16 @@ POST /api/claims/{id}/cancel
 ```text
 GET /api/profile
 ```
+
+## 站内消息接口
+
+```text
+GET  /api/messages/conversations
+GET  /api/messages/unread-count
+GET  /api/claims/{claimId}/messages
+POST /api/claims/{claimId}/messages
+POST /api/claims/{claimId}/messages/images
+POST /api/claims/{claimId}/messages/read
+```
+
+只有认领双方可以进入会话，且认领状态必须为 `APPROVED`。支持文本和图片消息，消息接收方由服务端根据认领关系确定。
