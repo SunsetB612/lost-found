@@ -9,7 +9,6 @@ import {
   Pagination,
   Row,
   Select,
-  Space,
   Spin,
 } from 'antd'
 import { useEffect, useState } from 'react'
@@ -99,37 +98,25 @@ function HomePage() {
   return (
     <>
       <PageHeading
-        actions={
-          <>
-            <Button
-              type="primary"
-              onClick={() => navigate('/items/new?type=LOST')}
-            >
-              发布遗失
-            </Button>
-            <Button onClick={() => navigate('/items/new?type=FOUND')}>
-              发布招领
-            </Button>
-          </>
-        }
         description="按物品、地点或日期寻找线索；未公开的验证细节和联系方式不会出现在公开列表。"
         title="校园寻物"
       />
 
       <Card className="search-panel">
-        <Space size={10} wrap>
+        <div className="search-form">
           <Input
             allowClear
+            className="search-keyword"
             onChange={(event) =>
               setFilters((current) => ({ ...current, q: event.target.value }))
             }
             onPressEnter={applySearch}
             placeholder="搜索物品、地点或日期"
             prefix={<SearchOutlined />}
-            style={{ width: 280 }}
             value={filters.q}
           />
           <Select
+            className="search-select"
             onChange={(category) =>
               setFilters((current) => ({ ...current, category }))
             }
@@ -137,10 +124,10 @@ function HomePage() {
               { value: 'ALL', label: '全部类别' },
               ...categoryOptions,
             ]}
-            style={{ width: 140 }}
             value={filters.category}
           />
           <Select
+            className="search-select"
             onChange={(type) =>
               setFilters((current) => ({ ...current, type }))
             }
@@ -149,10 +136,10 @@ function HomePage() {
               { value: 'LOST', label: '遗失' },
               { value: 'FOUND', label: '招领' },
             ]}
-            style={{ width: 130 }}
             value={filters.type}
           />
           <Select
+            className="search-select"
             onChange={(status) =>
               setFilters((current) => ({ ...current, status }))
             }
@@ -161,13 +148,16 @@ function HomePage() {
               { value: 'RESOLVED', label: '已完成' },
               { value: 'ALL', label: '全部状态' },
             ]}
-            style={{ width: 130 }}
             value={filters.status}
           />
-          <Button type="primary" onClick={applySearch}>
+          <Button
+            className="search-submit"
+            type="primary"
+            onClick={applySearch}
+          >
             检索
           </Button>
-        </Space>
+        </div>
       </Card>
 
       <div className="result-summary">找到 {result?.totalElements ?? 0} 条记录</div>

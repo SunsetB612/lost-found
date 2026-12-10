@@ -44,19 +44,6 @@ function MyItemsPage() {
   return (
     <>
       <PageHeading
-        actions={
-          <>
-            <Button
-              type="primary"
-              onClick={() => navigate('/items/new?type=LOST')}
-            >
-              发布遗失
-            </Button>
-            <Button onClick={() => navigate('/items/new?type=FOUND')}>
-              发布招领
-            </Button>
-          </>
-        }
         description="管理你发布的遗失和招领信息，并查看当前处理状态。"
         title="我的发布"
       />

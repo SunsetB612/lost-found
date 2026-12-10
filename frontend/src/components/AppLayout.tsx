@@ -46,6 +46,11 @@ function AppLayout() {
     { key: 'logout', danger: true, label: '退出登录' },
   ]
 
+  const publishMenuItems: MenuProps['items'] = [
+    { key: 'LOST', label: '发布遗失' },
+    { key: 'FOUND', label: '发布招领' },
+  ]
+
   const handleUserMenuClick = ({ key }: { key: string }) => {
     if (key === 'logout') {
       void logout().finally(() => navigate('/'))
@@ -73,13 +78,17 @@ function AppLayout() {
         />
 
         <Space className="header-actions" size={8}>
-          <Button
-            icon={<PlusOutlined />}
-            type="primary"
-            onClick={() => navigate('/items/new')}
+          <Dropdown
+            menu={{
+              items: publishMenuItems,
+              onClick: ({ key }) => navigate(`/items/new?type=${key}`),
+            }}
+            placement="bottomRight"
           >
-            发布信息
-          </Button>
+            <Button icon={<PlusOutlined />} type="primary">
+              发布
+            </Button>
+          </Dropdown>
           {loading ? (
             <Spin size="small" />
           ) : user ? (
