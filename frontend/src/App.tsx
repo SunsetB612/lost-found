@@ -2,7 +2,9 @@ import { Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 import HomePage from './pages/HomePage'
+import ItemDetailPage from './pages/ItemDetailPage'
 import LoginPage from './pages/LoginPage'
+import MyItemsPage from './pages/MyItemsPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import PublishItemPage from './pages/PublishItemPage'
 import RegisterPage from './pages/RegisterPage'
@@ -14,35 +16,11 @@ function App() {
         <Route index element={<HomePage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="items/:id" element={<ItemDetailPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="items/new" element={<PublishItemPage />} />
-          <Route
-            path="items/:id"
-            element={
-              <PlaceholderPage
-                title="物品详情"
-                description="这里将展示物品照片、公开信息、匹配分数和认领入口。"
-              />
-            }
-          />
-          <Route
-            path="matches"
-            element={
-              <PlaceholderPage
-                title="智能匹配"
-                description="这里将展示可能匹配的失物与招领信息，以及每个维度的匹配原因。"
-              />
-            }
-          />
-          <Route
-            path="my/items"
-            element={
-              <PlaceholderPage
-                title="我的发布"
-                description="这里将管理你发布的失物和招领信息。"
-              />
-            }
-          />
+          <Route path="items/:id/edit" element={<PublishItemPage />} />
+          <Route path="my/items" element={<MyItemsPage />} />
           <Route
             path="claims/received"
             element={

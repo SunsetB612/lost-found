@@ -3,7 +3,6 @@ import {
   HomeOutlined,
   MessageOutlined,
   PlusOutlined,
-  ThunderboltOutlined,
 } from '@ant-design/icons'
 import { Avatar, Button, Dropdown, Layout, Menu, Space, Spin } from 'antd'
 import type { MenuProps } from 'antd'
@@ -14,7 +13,6 @@ const { Header, Content } = Layout
 
 const navItems = [
   { key: '/', icon: <HomeOutlined />, label: '寻物首页' },
-  { key: '/matches', icon: <ThunderboltOutlined />, label: '智能匹配' },
   { key: '/my/items', icon: <FileTextOutlined />, label: '我的发布' },
   { key: '/messages', icon: <MessageOutlined />, label: '消息' },
 ]

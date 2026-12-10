@@ -1,20 +1,98 @@
 import { SearchOutlined } from '@ant-design/icons'
 import {
+  Alert,
   Button,
   Card,
+  Col,
   Empty,
   Input,
+  Pagination,
+  Row,
   Select,
   Space,
-  Typography,
+  Spin,
 } from 'antd'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { api, getApiErrorMessage } from '../api/client'
+import ItemCard from '../components/ItemCard'
+import ItemDetailModal from '../components/ItemDetailModal'
 import PageHeading from '../components/PageHeading'
+import { categoryOptions } from '../constants'
+import type { ItemSummary, PageResponse } from '../types'
 
-const { Text } = Typography
+interface Filters {
+  q: string
+  category: string
+  type: 'ALL' | 'LOST' | 'FOUND'
+  status: 'OPEN' | 'RESOLVED' | 'ALL'
+}
+
+const defaultFilters: Filters = {
+  q: '',
+  category: 'ALL',
+  type: 'ALL',
+  status: 'OPEN',
+}
 
 function HomePage() {
   const navigate = useNavigate()
+  const [filters, setFilters] = useState<Filters>(defaultFilters)
+  const [appliedFilters, setAppliedFilters] =
+    useState<Filters>(defaultFilters)
+  const [page, setPage] = useState(0)
+  const [result, setResult] = useState<PageResponse<ItemSummary> | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [selectedItemId, setSelectedItemId] = useState<number | null>(null)
+
+  useEffect(() => {
+    let active = true
+
+    api
+      .get<PageResponse<ItemSummary>>('/items', {
+        params: {
+          q: appliedFilters.q || undefined,
+          category:
+            appliedFilters.category === 'ALL'
+              ? undefined
+              : appliedFilters.category,
+          type: appliedFilters.type === 'ALL' ? undefined : appliedFilters.type,
+          status:
+            appliedFilters.status === 'ALL'
+              ? undefined
+              : appliedFilters.status,
+          page,
+          size: 12,
+        },
+      })
+      .then(({ data }) => {
+        if (active) {
+          setResult(data)
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(getApiErrorMessage(requestError, '物品加载失败'))
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [appliedFilters, page])
+
+  const applySearch = () => {
+    setLoading(true)
+    setError(null)
+    setPage(0)
+    setAppliedFilters({ ...filters })
+  }
 
   return (
     <>
@@ -37,76 +115,120 @@ function HomePage() {
       />
 
       <p className="overview-line">
-        进行中的遗失 <strong>0</strong>
+        当前结果 <strong>{result?.totalElements ?? 0}</strong>
         <span>·</span>
-        进行中的招领 <strong>0</strong>
-        <span>·</span>
-        已完成归还 <strong>0</strong>
+        进行中的遗失和招领会优先展示
       </p>
 
       <Card className="search-panel">
         <Space size={10} wrap>
           <Input
             allowClear
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, q: event.target.value }))
+            }
+            onPressEnter={applySearch}
             placeholder="搜索物品、地点或日期"
             prefix={<SearchOutlined />}
             style={{ width: 280 }}
+            value={filters.q}
           />
           <Select
-            defaultValue="ALL"
+            onChange={(category) =>
+              setFilters((current) => ({ ...current, category }))
+            }
             options={[
               { value: 'ALL', label: '全部类别' },
-              { value: 'ELECTRONICS', label: '电子设备' },
-              { value: 'CARD', label: '证件卡类' },
-              { value: 'BOOKS', label: '书籍资料' },
-              { value: 'CLOTHING', label: '衣物配饰' },
-              { value: 'KEY', label: '钥匙' },
-              { value: 'OTHER', label: '其他' },
+              ...categoryOptions,
             ]}
             style={{ width: 140 }}
+            value={filters.category}
           />
           <Select
-            defaultValue="ALL"
+            onChange={(type) =>
+              setFilters((current) => ({ ...current, type }))
+            }
             options={[
               { value: 'ALL', label: '全部类型' },
               { value: 'LOST', label: '遗失' },
               { value: 'FOUND', label: '招领' },
             ]}
             style={{ width: 130 }}
+            value={filters.type}
           />
           <Select
-            defaultValue="OPEN"
+            onChange={(status) =>
+              setFilters((current) => ({ ...current, status }))
+            }
             options={[
               { value: 'OPEN', label: '进行中' },
               { value: 'RESOLVED', label: '已完成' },
               { value: 'ALL', label: '全部状态' },
             ]}
             style={{ width: 130 }}
+            value={filters.status}
           />
-          <Button type="primary">检索</Button>
+          <Button type="primary" onClick={applySearch}>
+            检索
+          </Button>
         </Space>
       </Card>
 
-      <div className="result-summary">
-        <Text type="secondary">找到 0 条记录</Text>
-      </div>
+      <div className="result-summary">找到 {result?.totalElements ?? 0} 条记录</div>
 
-      <Card className="empty-panel">
-        <Empty
-          description={
-            <span>
-              暂无符合条件的信息
-              <br />
-              换个关键词，或发布一条新的遗失／招领信息。
-            </span>
-          }
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-        >
-          <Button type="primary" onClick={() => navigate('/items/new')}>
-            发布信息
-          </Button>
-        </Empty>
-      </Card>
+      {error && <Alert message={error} showIcon type="error" />}
+
+      {loading ? (
+        <div className="loading-panel">
+          <Spin size="large" />
+        </div>
+      ) : result && result.content.length > 0 ? (
+        <>
+          <Row gutter={[16, 16]}>
+            {result.content.map((item) => (
+              <Col key={item.id} lg={6} md={8} sm={12} xs={24}>
+                <ItemCard item={item} onSelect={setSelectedItemId} />
+              </Col>
+            ))}
+          </Row>
+          {result.totalPages > 1 && (
+            <div className="pagination-row">
+              <Pagination
+                current={result.page + 1}
+                onChange={(nextPage) => {
+                  setLoading(true)
+                  setPage(nextPage - 1)
+                }}
+                pageSize={result.size}
+                showSizeChanger={false}
+                total={result.totalElements}
+              />
+            </div>
+          )}
+        </>
+      ) : (
+        <Card className="empty-panel">
+          <Empty
+            description={
+              <span>
+                暂无符合条件的信息
+                <br />
+                换个关键词，或发布一条新的遗失／招领信息。
+              </span>
+            }
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+          >
+            <Button type="primary" onClick={() => navigate('/items/new')}>
+              发布信息
+            </Button>
+          </Empty>
+        </Card>
+      )}
+
+      <ItemDetailModal
+        itemId={selectedItemId}
+        onClose={() => setSelectedItemId(null)}
+      />
     </>
   )
 }

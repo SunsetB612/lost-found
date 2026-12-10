@@ -15,69 +15,162 @@ import {
 } from 'antd'
 import type { UploadFile } from 'antd'
 import dayjs from 'dayjs'
-import { useSearchParams } from 'react-router-dom'
+import type { Dayjs } from 'dayjs'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { api, getApiErrorMessage } from '../api/client'
 import PageHeading from '../components/PageHeading'
+import {
+  categoryOptions,
+  colorOptions,
+  locationOptions,
+} from '../constants'
+import type { ItemDetail, ItemType } from '../types'
 
-const categoryOptions = [
-  { value: 'ELECTRONICS', label: '电子设备' },
-  { value: 'CARD', label: '证件卡类' },
-  { value: 'BOOKS', label: '书籍资料' },
-  { value: 'CLOTHING', label: '衣物配饰' },
-  { value: 'KEY', label: '钥匙' },
-  { value: 'BAG', label: '包袋' },
-  { value: 'UMBRELLA', label: '雨具' },
-  { value: 'SPORTS', label: '运动用品' },
-  { value: 'OTHER', label: '其他' },
-]
-
-const colorOptions = [
-  '黑色',
-  '白色',
-  '灰色',
-  '红色',
-  '蓝色',
-  '绿色',
-  '黄色',
-  '棕色',
-  '粉色',
-  '紫色',
-  '多色',
-].map((value) => ({ value, label: value }))
-
-const locationOptions = [
-  '教学楼',
-  '图书馆',
-  '食堂',
-  '宿舍区',
-  '体育场',
-  '校门',
-  '其他',
-].map((value) => ({ value, label: value }))
+interface PublishValues {
+  type: ItemType
+  title: string
+  description: string
+  category: string
+  color?: string
+  location: string
+  eventTime: Dayjs
+  images?: UploadFile[]
+  questions?: string[]
+}
 
 function PublishItemPage() {
   const [searchParams] = useSearchParams()
+  const { id } = useParams()
   const { message } = App.useApp()
   const [form] = Form.useForm()
-  const initialType = searchParams.get('type') === 'FOUND' ? 'FOUND' : 'LOST'
+  const navigate = useNavigate()
+  const [submitting, setSubmitting] = useState(false)
+  const [loadingItem, setLoadingItem] = useState(Boolean(id))
+  const isEditing = Boolean(id)
+  const initialType = isEditing
+    ? 'LOST'
+    : searchParams.get('type') === 'FOUND'
+      ? 'FOUND'
+      : 'LOST'
   const itemType = Form.useWatch('type', form) ?? initialType
   const uploadFileList =
     Form.useWatch<UploadFile[]>('images', form) ?? []
+
+  useEffect(() => {
+    if (!id) {
+      return
+    }
+
+    let active = true
+    api
+      .get<ItemDetail>(`/items/${id}`)
+      .then(({ data }) => {
+        if (!active) {
+          return
+        }
+        form.setFieldsValue({
+          type: data.type,
+          title: data.title,
+          description: data.description,
+          category: data.category,
+          color: data.color,
+          location: data.location,
+          eventTime: dayjs(data.eventTime),
+          questions: data.questions,
+          images: [],
+        })
+      })
+      .catch((requestError) => {
+        message.error(getApiErrorMessage(requestError, '物品加载失败'))
+        navigate('/', { replace: true })
+      })
+      .finally(() => {
+        if (active) {
+          setLoadingItem(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [form, id, message, navigate])
+
+  const handleSubmit = async (values: PublishValues) => {
+    setSubmitting(true)
+    try {
+      const body = new FormData()
+      body.append('title', values.title)
+      body.append('description', values.description)
+      body.append('type', values.type)
+      body.append('category', values.category)
+      body.append('location', values.location)
+      body.append('eventTime', values.eventTime.format('YYYY-MM-DDTHH:mm:ss'))
+      if (values.color) {
+        body.append('color', values.color)
+      }
+
+      const image = values.images?.[0]?.originFileObj
+      if (image) {
+        body.append('image', image)
+      }
+
+      if (values.type === 'FOUND') {
+        values.questions
+          ?.filter((question) => question.trim())
+          .forEach((question) => body.append('questions', question.trim()))
+      }
+
+      const request = isEditing
+        ? api.put<ItemDetail>(`/items/${id}`, body, {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+            },
+          })
+        : api.post<ItemDetail>('/items', body, {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+            },
+          })
+      const { data } = await request
+      message.success(isEditing ? '修改成功' : '发布成功')
+      navigate(`/items/${data.id}`, { replace: true })
+    } catch (requestError) {
+      message.error(getApiErrorMessage(requestError, '发布失败，请稍后重试'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <div className="publish-page">
       <PageHeading
         description="公开信息用于检索和匹配；只有真实失主知道的细节应放入认领验证问题。"
-        title={itemType === 'LOST' ? '发布遗失信息' : '发布招领信息'}
+        title={
+          isEditing
+            ? '编辑物品信息'
+            : itemType === 'LOST'
+              ? '发布遗失信息'
+              : '发布招领信息'
+        }
       />
       <Card className="publish-card">
+        {loadingItem ? (
+          <div className="loading-panel">
+            <span>正在加载...</span>
+          </div>
+        ) : (
         <Form
           form={form}
           initialValues={{ type: initialType, images: [] }}
           layout="vertical"
-          onFinish={() =>
-            message.info('发布接口将在物品模块阶段接入')
-          }
+          onFinish={handleSubmit}
         >
+        {isEditing && (
+          <p className="privacy-hint">
+            不重新选择图片时，将保留原有物品图片。
+          </p>
+        )}
         <Form.Item label="信息类型" name="type">
           <Radio.Group buttonStyle="solid">
             <Radio.Button value="LOST">我丢了东西</Radio.Button>
@@ -198,17 +291,16 @@ function PublishItemPage() {
             <p className="privacy-hint">
               这些问题只在用户申请认领时展示，不会出现在公开详情页。
             </p>
-            <Form.List initialValue={[{}]} name="questions">
+            <Form.List initialValue={['']} name="questions">
               {(fields, { add, remove }) => (
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
                   {fields.map(({ key, name }) => (
-                    <Space align="start" key={key} style={{ width: '100%' }}>
+                    <div className="question-row" key={key}>
                       <Form.Item
                         name={name}
                         rules={[
                           { required: true, message: '请输入验证问题' },
                         ]}
-                        style={{ flex: 1, marginBottom: 0 }}
                       >
                         <Input placeholder="例如：耳机盒内部是什么颜色？" />
                       </Form.Item>
@@ -220,7 +312,7 @@ function PublishItemPage() {
                           type="text"
                         />
                       )}
-                    </Space>
+                    </div>
                   ))}
                   <Button
                     block
@@ -236,10 +328,21 @@ function PublishItemPage() {
           </Card>
         )}
 
-        <Button block size="large" type="primary" htmlType="submit">
-          {itemType === 'LOST' ? '发布遗失信息' : '发布招领信息'}
+        <Button
+          block
+          htmlType="submit"
+          loading={submitting}
+          size="large"
+          type="primary"
+        >
+          {isEditing
+            ? '保存修改'
+            : itemType === 'LOST'
+              ? '发布遗失信息'
+              : '发布招领信息'}
         </Button>
         </Form>
+        )}
       </Card>
     </div>
   )

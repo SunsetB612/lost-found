@@ -29,6 +29,21 @@ export interface ItemSummary {
   createdAt: string
 }
 
+export interface ItemDetail extends ItemSummary {
+  ownerId: number
+  ownerUsername: string
+  questions: string[]
+  updatedAt: string
+}
+
+export interface PageResponse<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
 export interface MatchCandidate {
   id: number
   item: ItemSummary
