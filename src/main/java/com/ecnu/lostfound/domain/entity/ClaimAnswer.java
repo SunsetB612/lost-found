@@ -67,4 +67,14 @@ public class ClaimAnswer {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
+
+    public static ClaimAnswer create(
+            ItemQuestion itemQuestion,
+            String answerText
+    ) {
+        ClaimAnswer answer = new ClaimAnswer();
+        answer.itemQuestion = itemQuestion;
+        answer.answerText = answerText;
+        return answer;
+    }
 }

@@ -66,4 +66,13 @@ public class ClaimRequest extends BaseEntity {
 
     @OneToMany(mappedBy = "claimRequest", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ClaimAnswer> answers = new ArrayList<>();
+
+    public static ClaimRequest create(Item foundItem, User claimant, String note) {
+        ClaimRequest claim = new ClaimRequest();
+        claim.foundItem = foundItem;
+        claim.claimant = claimant;
+        claim.note = note;
+        claim.status = ClaimStatus.PENDING;
+        return claim;
+    }
 }
