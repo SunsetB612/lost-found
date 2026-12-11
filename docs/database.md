@@ -1,8 +1,8 @@
 # 数据库表说明
 
-数据库采用 MySQL 8，共 8 张核心表。系统只有一种用户角色，所有登录用户都可以发布失物、发布招领、提交认领和发送站内消息。
+数据库采用 MySQL 8，共 9 张核心表。系统只有一种用户角色，所有登录用户都可以发布失物、发布招领、提交认领、查看匹配线索和发送站内消息。
 
-`item_matches` 暂作为后续智能匹配功能的预留表，当前完整流程通过用户主动搜索招领信息并直接发起认领完成。
+`item_matches` 保存遗失信息与招领信息之间的匹配分数、匹配原因和双方的已读、忽略状态。
 
 ## 表关系
 
@@ -10,12 +10,13 @@
 users 1 ── N items
 items 1 ── N item_questions
 items 1 ── N item_images
-items（LOST）N ── N items（FOUND）通过 item_matches（预留）
+items（LOST）N ── N items（FOUND）通过 item_matches
 items（FOUND）1 ── N claim_requests
 users 1 ── N claim_requests
 claim_requests 1 ── N claim_answers
 item_questions 1 ── N claim_answers
 claim_requests 1 ── N messages
+users 1 ── N match_notifications
 ```
 
 ## users
@@ -25,7 +26,8 @@ claim_requests 1 ── N messages
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | id | BIGINT | 用户 ID，主键 |
-| username | VARCHAR(50) | 登录名，唯一 |
+| email | VARCHAR(255) | 登录邮箱，唯一 |
+| username | VARCHAR(50) | 展示名称，可重复 |
 | password_hash | VARCHAR(100) | 加密后的密码 |
 | avatar_url | VARCHAR(500) | 头像地址，可空 |
 | status | VARCHAR(20) | 用户状态 |
@@ -78,7 +80,7 @@ claim_requests 1 ── N messages
 
 ## item_matches
 
-为后续智能匹配功能预留。当前版本不生成匹配记录，也不向用户展示匹配结果。
+保存遗失信息与招领信息之间的匹配结果。只有相关帖子的发布者可以查看，关闭或完成帖子后不再展示对应匹配。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -87,10 +89,32 @@ claim_requests 1 ── N messages
 | found_item_id | BIGINT | 招领物品 ID，外键 |
 | total_score | DECIMAL(5,2) | 匹配总分，范围 0–100 |
 | score_detail | JSON | 各维度分数和匹配原因 |
+| lost_owner_seen_at | DATETIME | 失物发布者查看时间，可空 |
+| found_owner_seen_at | DATETIME | 招领发布者查看时间，可空 |
+| lost_owner_dismissed_at | DATETIME | 失物发布者忽略时间，可空 |
+| found_owner_dismissed_at | DATETIME | 招领发布者忽略时间，可空 |
 | created_at | DATETIME | 创建时间 |
 | updated_at | DATETIME | 更新时间 |
 
 唯一约束：`lost_item_id + found_item_id`。
+
+匹配候选限定为相反类型、状态为进行中、最近 30 天且类别相同的信息。总分由类别、颜色、地点、时间和文本相似度组成，65 分以上进入候选列表，80 分以上标记为高度相关。
+
+## match_notifications
+
+保存匹配结果发生变化时需要通知用户的消息。用户进入匹配页后会将通知标记为已读。
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | BIGINT | 通知 ID，主键 |
+| recipient_user_id | BIGINT | 接收用户 ID，外键 |
+| source_item_id | BIGINT | 触发变化的帖子 ID |
+| content | VARCHAR(255) | 通知内容 |
+| read_at | DATETIME | 已读时间，可空 |
+| created_at | DATETIME | 创建时间 |
+| updated_at | DATETIME | 更新时间 |
+
+用户删除前需要同步清理其通知记录。
 
 ## claim_requests
 

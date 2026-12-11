@@ -61,9 +61,11 @@ React:  http://localhost:5173
 Spring: http://localhost:8080
 ```
 
+智能匹配演示账号与预期结果见 [docs/demo-data.md](docs/demo-data.md)。
+
 ## 当前进度
 
-- 7 张 MySQL 表和 JPA 实体
+- 9 张 MySQL 表和 8 个 JPA Repository
 - 7 个 Spring Data JPA Repository
 - React 页面结构、路由和 Vite API 代理
 - Spring Security Session 登录
@@ -77,6 +79,7 @@ Spring: http://localhost:8080
 - 我的认领、收到的申请和认领状态流转
 - 个人中心、发布统计和认领概况
 - 认领通过后的站内消息、会话列表、未读状态和 SSE 实时推送
+- 基于类别、颜色、地点、时间和描述的综合匹配与候选线索
 
 ## 认证接口
 
@@ -119,6 +122,18 @@ POST /api/claims/{id}/cancel
 ```text
 GET /api/profile
 ```
+
+## 智能匹配接口
+
+```text
+GET  /api/matches
+GET  /api/matches/unread-count
+GET  /api/matches/notifications
+POST /api/matches/read
+POST /api/matches/{matchId}/dismiss
+```
+
+发布或修改物品后，系统会与最近 30 天内的相反类型信息计算匹配分数。匹配结果只向相关帖子发布者展示，不包含认领验证问题或联系方式。帖子关闭或完成后，匹配更新会持久化通知受影响的用户。
 
 ## 站内消息接口
 
