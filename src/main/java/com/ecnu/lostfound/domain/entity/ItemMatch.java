@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Getter
 @Setter
@@ -53,4 +54,30 @@ public class ItemMatch extends BaseEntity {
 
     @Column(name = "score_detail", columnDefinition = "JSON")
     private String scoreDetail;
+
+    @Column(name = "lost_owner_seen_at")
+    private LocalDateTime lostOwnerSeenAt;
+
+    @Column(name = "found_owner_seen_at")
+    private LocalDateTime foundOwnerSeenAt;
+
+    @Column(name = "lost_owner_dismissed_at")
+    private LocalDateTime lostOwnerDismissedAt;
+
+    @Column(name = "found_owner_dismissed_at")
+    private LocalDateTime foundOwnerDismissedAt;
+
+    public static ItemMatch create(
+            Item lostItem,
+            Item foundItem,
+            BigDecimal totalScore,
+            String scoreDetail
+    ) {
+        ItemMatch match = new ItemMatch();
+        match.lostItem = lostItem;
+        match.foundItem = foundItem;
+        match.totalScore = totalScore;
+        match.scoreDetail = scoreDetail;
+        return match;
+    }
 }

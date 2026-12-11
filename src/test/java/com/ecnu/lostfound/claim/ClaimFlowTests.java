@@ -4,6 +4,7 @@ import com.ecnu.lostfound.domain.entity.Item;
 import com.ecnu.lostfound.file.ImageStorageService;
 import com.ecnu.lostfound.repository.ClaimRequestRepository;
 import com.ecnu.lostfound.repository.ItemRepository;
+import com.ecnu.lostfound.repository.ItemMatchRepository;
 import com.ecnu.lostfound.repository.MessageRepository;
 import com.ecnu.lostfound.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -44,6 +45,9 @@ class ClaimFlowTests {
     private ItemRepository itemRepository;
 
     @Autowired
+    private ItemMatchRepository itemMatchRepository;
+
+    @Autowired
     private MessageRepository messageRepository;
 
     @Autowired
@@ -82,6 +86,7 @@ class ClaimFlowTests {
         }
         if (itemId != null) {
             itemRepository.findById(itemId).ifPresent(item -> {
+                itemMatchRepository.deleteAllForItem(itemId);
                 imageStorageService.delete(item.getImageUrl());
                 itemRepository.delete(item);
             });

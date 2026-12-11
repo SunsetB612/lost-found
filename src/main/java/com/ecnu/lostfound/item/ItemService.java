@@ -11,6 +11,7 @@ import com.ecnu.lostfound.domain.enums.ItemType;
 import com.ecnu.lostfound.file.ImageStorageService;
 import com.ecnu.lostfound.item.dto.ItemForm;
 import com.ecnu.lostfound.item.dto.ItemResponse;
+import com.ecnu.lostfound.matching.ItemMatchingService;
 import com.ecnu.lostfound.repository.ItemRepository;
 import com.ecnu.lostfound.repository.ClaimRequestRepository;
 import com.ecnu.lostfound.repository.UserRepository;
@@ -39,6 +40,7 @@ public class ItemService {
     private final ClaimRequestRepository claimRepository;
     private final UserRepository userRepository;
     private final ImageStorageService imageStorageService;
+    private final ItemMatchingService itemMatchingService;
 
     @Transactional
     public ItemResponse create(
@@ -56,6 +58,7 @@ public class ItemService {
 
         try {
             Item saved = itemRepository.save(item);
+            itemMatchingService.recomputeForItem(saved);
             return ItemResponse.from(saved, true);
         } catch (RuntimeException exception) {
             imageUrls.forEach(imageStorageService::delete);
@@ -105,6 +108,7 @@ public class ItemService {
 
         try {
             Item saved = itemRepository.save(item);
+            itemMatchingService.recomputeForItem(saved);
             previousImageUrls.stream()
                     .filter(imageUrl -> !finalImageUrls.contains(imageUrl))
                     .forEach(imageStorageService::delete);
@@ -201,7 +205,12 @@ public class ItemService {
             throw new IllegalArgumentException("已完成的信息不能关闭");
         }
         item.setStatus(ItemStatus.CLOSED);
-        return ItemResponse.from(itemRepository.save(item), true);
+        Item saved = itemRepository.save(item);
+        itemMatchingService.removeForItem(
+                saved,
+                saved.getUser().getId()
+        );
+        return ItemResponse.from(saved, true);
     }
 
     @Transactional
@@ -214,7 +223,12 @@ public class ItemService {
             throw new IllegalArgumentException("已关闭的信息不能标记为已找回");
         }
         item.setStatus(ItemStatus.RESOLVED);
-        return ItemResponse.from(itemRepository.save(item), true);
+        Item saved = itemRepository.save(item);
+        itemMatchingService.removeForItem(
+                saved,
+                saved.getUser().getId()
+        );
+        return ItemResponse.from(saved, true);
     }
 
     @Transactional
@@ -236,7 +250,11 @@ public class ItemService {
                 ClaimStatus.PENDING
         );
         item.setStatus(pendingClaim ? ItemStatus.CLAIMING : ItemStatus.OPEN);
-        return ItemResponse.from(itemRepository.save(item), true);
+        Item saved = itemRepository.save(item);
+        if (saved.getStatus() == ItemStatus.OPEN) {
+            itemMatchingService.recomputeForItem(saved);
+        }
+        return ItemResponse.from(saved, true);
     }
 
     private void applyForm(Item item, ItemForm form) {

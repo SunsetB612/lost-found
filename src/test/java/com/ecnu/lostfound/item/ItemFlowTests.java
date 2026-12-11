@@ -3,6 +3,8 @@ package com.ecnu.lostfound.item;
 import com.ecnu.lostfound.domain.entity.Item;
 import com.ecnu.lostfound.file.ImageStorageService;
 import com.ecnu.lostfound.repository.ItemRepository;
+import com.ecnu.lostfound.repository.ItemMatchRepository;
+import com.ecnu.lostfound.repository.MatchNotificationRepository;
 import com.ecnu.lostfound.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
@@ -45,6 +47,12 @@ class ItemFlowTests {
     private ItemRepository itemRepository;
 
     @Autowired
+    private ItemMatchRepository itemMatchRepository;
+
+    @Autowired
+    private MatchNotificationRepository matchNotificationRepository;
+
+    @Autowired
     private ImageStorageService imageStorageService;
 
     private String username;
@@ -56,6 +64,8 @@ class ItemFlowTests {
         if (itemId != null) {
             Item item = itemRepository.findById(itemId).orElse(null);
             if (item != null) {
+                matchNotificationRepository.deleteBySourceItemId(itemId);
+                itemMatchRepository.deleteAllForItem(itemId);
                 if (item.getImageUrl() != null) {
                     uploadedImageUrls.add(item.getImageUrl());
                 }

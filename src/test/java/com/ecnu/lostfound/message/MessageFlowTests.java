@@ -4,6 +4,7 @@ import com.ecnu.lostfound.domain.entity.Message;
 import com.ecnu.lostfound.file.ImageStorageService;
 import com.ecnu.lostfound.repository.ClaimRequestRepository;
 import com.ecnu.lostfound.repository.ItemRepository;
+import com.ecnu.lostfound.repository.ItemMatchRepository;
 import com.ecnu.lostfound.repository.MessageRepository;
 import com.ecnu.lostfound.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -44,6 +45,9 @@ class MessageFlowTests {
     private ItemRepository itemRepository;
 
     @Autowired
+    private ItemMatchRepository itemMatchRepository;
+
+    @Autowired
     private MessageRepository messageRepository;
 
     @Autowired
@@ -70,7 +74,10 @@ class MessageFlowTests {
             });
         }
         for (Long itemId : itemIds) {
-            itemRepository.findById(itemId).ifPresent(itemRepository::delete);
+            itemRepository.findById(itemId).ifPresent(item -> {
+                itemMatchRepository.deleteAllForItem(itemId);
+                itemRepository.delete(item);
+            });
         }
         for (String username : usernames) {
             userRepository.findByEmail(emailFor(username))

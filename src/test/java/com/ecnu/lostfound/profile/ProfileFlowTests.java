@@ -2,6 +2,7 @@ package com.ecnu.lostfound.profile;
 
 import com.ecnu.lostfound.file.ImageStorageService;
 import com.ecnu.lostfound.repository.ItemRepository;
+import com.ecnu.lostfound.repository.ItemMatchRepository;
 import com.ecnu.lostfound.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
@@ -40,6 +41,9 @@ class ProfileFlowTests {
     private ItemRepository itemRepository;
 
     @Autowired
+    private ItemMatchRepository itemMatchRepository;
+
+    @Autowired
     private ImageStorageService imageStorageService;
 
     private String username;
@@ -51,7 +55,10 @@ class ProfileFlowTests {
     @AfterEach
     void cleanUp() {
         if (itemId != null) {
-            itemRepository.findById(itemId).ifPresent(itemRepository::delete);
+            itemRepository.findById(itemId).ifPresent(item -> {
+                itemMatchRepository.deleteAllForItem(itemId);
+                itemRepository.delete(item);
+            });
         }
         imageStorageService.delete(avatarUrl);
         if (email != null) {
