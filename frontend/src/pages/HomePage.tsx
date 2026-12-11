@@ -1,4 +1,4 @@
-import { SearchOutlined } from '@ant-design/icons'
+import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import {
   Alert,
   Button,
@@ -38,8 +38,6 @@ const defaultFilters: Filters = {
 
 function HomePage() {
   const [filters, setFilters] = useState<Filters>(defaultFilters)
-  const [appliedFilters, setAppliedFilters] =
-    useState<Filters>(defaultFilters)
   const [page, setPage] = useState(0)
   const [result, setResult] = useState<PageResponse<ItemSummary> | null>(null)
   const [loading, setLoading] = useState(true)
@@ -50,52 +48,60 @@ function HomePage() {
   useEffect(() => {
     let active = true
 
-    api
-      .get<PageResponse<ItemSummary>>('/items', {
-        params: {
-          q: appliedFilters.q || undefined,
-          category:
-            appliedFilters.category === 'ALL'
-              ? undefined
-              : appliedFilters.category,
-          type: appliedFilters.type === 'ALL' ? undefined : appliedFilters.type,
-          status:
-            appliedFilters.status === 'ALL'
-              ? undefined
-              : appliedFilters.status,
-          includeClaiming: appliedFilters.status === 'OPEN' ? true : undefined,
-          eventDate:
-            appliedFilters.eventDate?.format('YYYY-MM-DD') ?? undefined,
-          page,
-          size: 12,
-        },
-      })
-      .then(({ data }) => {
-        if (active) {
-          setResult(data)
-        }
-      })
-      .catch((requestError) => {
-        if (active) {
-          setError(getApiErrorMessage(requestError, '物品加载失败'))
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false)
-        }
-      })
+    const timer = window.setTimeout(() => {
+      api
+        .get<PageResponse<ItemSummary>>('/items', {
+          params: {
+            q: filters.q.trim() || undefined,
+            category:
+              filters.category === 'ALL'
+                ? undefined
+                : filters.category,
+            type: filters.type === 'ALL' ? undefined : filters.type,
+            status:
+              filters.status === 'ALL'
+                ? undefined
+                : filters.status,
+            includeClaiming: filters.status === 'OPEN' ? true : undefined,
+            eventDate:
+              filters.eventDate?.format('YYYY-MM-DD') ?? undefined,
+            page,
+            size: 12,
+          },
+        })
+        .then(({ data }) => {
+          if (active) {
+            setResult(data)
+          }
+        })
+        .catch((requestError) => {
+          if (active) {
+            setError(getApiErrorMessage(requestError, '物品加载失败'))
+          }
+        })
+        .finally(() => {
+          if (active) {
+            setLoading(false)
+          }
+        })
+    }, 300)
 
     return () => {
       active = false
+      window.clearTimeout(timer)
     }
-  }, [appliedFilters, page, refreshKey])
+  }, [filters, page, refreshKey])
 
-  const applySearch = () => {
-    setLoading(true)
+  const updateFilters = (changes: Partial<Filters>) => {
     setError(null)
     setPage(0)
-    setAppliedFilters({ ...filters })
+    setFilters((current) => ({ ...current, ...changes }))
+  }
+
+  const resetFilters = () => {
+    setError(null)
+    setPage(0)
+    setFilters(defaultFilters)
   }
 
   return (
@@ -106,9 +112,8 @@ function HomePage() {
             allowClear
             className="search-keyword"
             onChange={(event) =>
-              setFilters((current) => ({ ...current, q: event.target.value }))
+              updateFilters({ q: event.target.value })
             }
-            onPressEnter={applySearch}
             placeholder="搜索物品或地点"
             prefix={<SearchOutlined />}
             value={filters.q}
@@ -116,7 +121,7 @@ function HomePage() {
           <Select
             className="search-select"
             onChange={(category) =>
-              setFilters((current) => ({ ...current, category }))
+              updateFilters({ category })
             }
             options={[
               { value: 'ALL', label: '全部类别' },
@@ -127,7 +132,7 @@ function HomePage() {
           <Select
             className="search-select"
             onChange={(type) =>
-              setFilters((current) => ({ ...current, type }))
+              updateFilters({ type })
             }
             options={[
               { value: 'ALL', label: '全部类型' },
@@ -139,7 +144,7 @@ function HomePage() {
           <Select
             className="search-select"
             onChange={(status) =>
-              setFilters((current) => ({ ...current, status }))
+              updateFilters({ status })
             }
             options={[
               { value: 'OPEN', label: '进行中' },
@@ -153,17 +158,17 @@ function HomePage() {
             className="search-select"
             format="YYYY-MM-DD"
             onChange={(eventDate) =>
-              setFilters((current) => ({ ...current, eventDate }))
+              updateFilters({ eventDate })
             }
             placeholder="全部日期"
             value={filters.eventDate}
           />
           <Button
-            className="search-submit"
-            type="primary"
-            onClick={applySearch}
+            className="search-reset"
+            icon={<ReloadOutlined />}
+            onClick={resetFilters}
           >
-            检索
+            重置
           </Button>
         </div>
       </Card>
