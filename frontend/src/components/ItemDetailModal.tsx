@@ -1,4 +1,5 @@
 import {
+  AimOutlined,
   EditOutlined,
   EnvironmentOutlined,
   InboxOutlined,
@@ -31,7 +32,7 @@ import {
   statusLabels,
   typeLabels,
 } from '../constants'
-import type { ItemDetail } from '../types'
+import type { ItemDetail, MatchGroup } from '../types'
 
 const { Title } = Typography
 
@@ -56,6 +57,10 @@ function ItemDetailModal({
     null,
   )
   const [claimOpen, setClaimOpen] = useState(false)
+  const [matchSummary, setMatchSummary] = useState<{
+    itemId: number
+    count: number
+  } | null>(null)
 
   useEffect(() => {
     if (itemId === null) {
@@ -84,7 +89,46 @@ function ItemDetailModal({
     }
   }, [itemId, user])
 
+  useEffect(() => {
+    if (
+      !item ||
+      !user ||
+      item.ownerId !== user.id ||
+      item.status !== 'OPEN'
+    ) {
+      return
+    }
+
+    let active = true
+    api
+      .get<MatchGroup[]>('/matches', {
+        params: { ownItemId: item.id },
+      })
+      .then(({ data }) => {
+        if (active) {
+          setMatchSummary({
+            itemId: item.id,
+            count: data.reduce(
+              (total, group) => total + group.candidates.length,
+              0,
+            ),
+          })
+        }
+      })
+      .catch(() => undefined)
+
+    return () => {
+      active = false
+    }
+  }, [item, user])
+
   const isOwner = item && user?.id === item.ownerId
+  const matchCount =
+    item &&
+    item.status === 'OPEN' &&
+    matchSummary?.itemId === item.id
+      ? matchSummary.count
+      : 0
   const claimAttemptCount = item?.myClaimAttemptCount ?? 0
   const hasExistingClaim = Boolean(item?.myClaimId)
   const claimLimitReached = claimAttemptCount >= 3
@@ -416,6 +460,17 @@ function ItemDetailModal({
                   )}
                 {isOwner && item.status !== 'CLOSED' && (
                   <>
+                    {matchCount > 0 && (
+                      <Button
+                        icon={<AimOutlined />}
+                        onClick={() => {
+                          onClose()
+                          navigate(`/matches?ownItemId=${item.id}`)
+                        }}
+                      >
+                        匹配线索 {matchCount}
+                      </Button>
+                    )}
                     {item.type === 'LOST' &&
                       item.status === 'OPEN' && (
                         <Button

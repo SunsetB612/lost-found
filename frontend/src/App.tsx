@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import ClaimDetailPage from './pages/ClaimDetailPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
+import MatchPage from './pages/MatchPage'
 import MessagesPage from './pages/MessagesPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import ProfilePage from './pages/ProfilePage'
@@ -18,6 +19,7 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="matches" element={<MatchPage />} />
           <Route path="items/new" element={<PublishItemPage />} />
           <Route path="items/:id/edit" element={<PublishItemPage />} />
           <Route

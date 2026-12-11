@@ -1,9 +1,11 @@
 import {
+  AimOutlined,
   HomeOutlined,
   MessageOutlined,
   PlusOutlined,
 } from '@ant-design/icons'
 import {
+  App as AntApp,
   Avatar,
   Badge,
   Button,
@@ -18,7 +20,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth-context'
 import { useRealtimeEvents } from '../realtime'
-import type { UnreadCount } from '../types'
+import type { MatchUnreadCount, UnreadCount } from '../types'
 
 const { Header, Content } = Layout
 
@@ -26,10 +28,26 @@ function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, loading, logout } = useAuth()
+  const { message } = AntApp.useApp()
   const [unreadCount, setUnreadCount] = useState(0)
+  const [matchUnreadCount, setMatchUnreadCount] = useState(0)
   useRealtimeEvents(Boolean(user))
   const navItems = [
     { key: '/', icon: <HomeOutlined />, label: '首页' },
+    {
+      key: '/matches',
+      icon: (
+        <Badge
+          count={matchUnreadCount}
+          offset={[4, -2]}
+          overflowCount={99}
+          size="small"
+        >
+          <AimOutlined />
+        </Badge>
+      ),
+      label: '匹配',
+    },
   ]
   const selectedKey =
     navItems
@@ -69,6 +87,55 @@ function AppLayout() {
     return () => {
       active = false
       window.removeEventListener('messages-updated', handleMessagesUpdated)
+    }
+  }, [user, location.pathname])
+
+  useEffect(() => {
+    if (!user) {
+      return
+    }
+
+    const handleMatchRemoved = () => {
+      message.info({
+        key: 'match-removed',
+        content: '匹配线索有更新',
+        duration: 2,
+      })
+    }
+    window.addEventListener('match-removed', handleMatchRemoved)
+    return () => {
+      window.removeEventListener('match-removed', handleMatchRemoved)
+    }
+  }, [message, user])
+
+  useEffect(() => {
+    if (!user) {
+      return
+    }
+
+    let active = true
+    const loadMatchUnreadCount = () => {
+      api
+        .get<MatchUnreadCount>('/matches/unread-count')
+        .then(({ data }) => {
+          if (active) {
+            setMatchUnreadCount(data.unreadCount)
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setMatchUnreadCount(0)
+          }
+        })
+    }
+    const handleMatchesUpdated = () => loadMatchUnreadCount()
+
+    loadMatchUnreadCount()
+    window.addEventListener('matches-updated', handleMatchesUpdated)
+
+    return () => {
+      active = false
+      window.removeEventListener('matches-updated', handleMatchesUpdated)
     }
   }, [user, location.pathname])
 

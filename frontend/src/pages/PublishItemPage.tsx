@@ -29,7 +29,7 @@ import { api, getApiErrorMessage } from '../api/client'
 import {
   categoryOptions,
 } from '../constants'
-import type { ItemDetail, ItemType } from '../types'
+import type { ItemDetail, ItemType, MatchGroup } from '../types'
 
 interface PublishValues {
   type: ItemType
@@ -135,7 +135,7 @@ function PublishItemPage() {
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const { id } = useParams()
-  const { message } = App.useApp()
+  const { message, notification } = App.useApp()
   const [form] = Form.useForm()
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)
@@ -245,8 +245,47 @@ function PublishItemPage() {
               'Content-Type': 'multipart/form-data',
             },
           })
-      await request
-      message.success(isEditing ? '修改成功' : '发布成功')
+      const { data: savedItem } = await request
+      window.dispatchEvent(new Event('matches-updated'))
+      if (isEditing) {
+        message.success('修改成功')
+      } else {
+        let matchCount = 0
+        try {
+          const { data: matchGroups } = await api.get<MatchGroup[]>(
+            '/matches',
+            { params: { ownItemId: savedItem.id } },
+          )
+          matchCount = matchGroups.reduce(
+            (total, group) => total + group.candidates.length,
+            0,
+          )
+        } catch {
+          // Publishing remains successful when match refresh fails.
+        }
+
+        if (matchCount > 0) {
+          notification.success({
+            key: `publish-match-${savedItem.id}`,
+            message: '发布成功',
+            description: `已为这条信息找到 ${matchCount} 条可能相关的线索`,
+            duration: 6,
+            btn: (
+              <Button
+                onClick={() =>
+                  navigate(`/matches?ownItemId=${savedItem.id}`)
+                }
+                size="small"
+                type="primary"
+              >
+                查看匹配
+              </Button>
+            ),
+          })
+        } else {
+          message.success('发布成功')
+        }
+      }
       navigate(returnPath, { replace: true })
     } catch (requestError) {
       message.error(getApiErrorMessage(requestError, '发布失败，请稍后重试'))

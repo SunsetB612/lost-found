@@ -149,8 +149,28 @@ export interface ProfileData {
 }
 
 export interface MatchCandidate {
-  id: number
+  matchId: number
   item: ItemSummary
-  totalScore: number
+  score: number
+  level: 'HIGH' | 'POSSIBLE'
   reasons: string[]
+}
+
+export interface MatchGroup {
+  ownItemId: number
+  ownItemTitle: string
+  ownItemType: ItemType
+  ownItemImageUrl?: string
+  candidates: MatchCandidate[]
+}
+
+export interface MatchUnreadCount {
+  unreadCount: number
+}
+
+export interface MatchUpdateNotification {
+  id: number
+  content: string
+  readAt?: string
+  createdAt: string
 }
