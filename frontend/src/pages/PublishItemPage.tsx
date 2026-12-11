@@ -247,7 +247,7 @@ function PublishItemPage() {
           })
       await request
       message.success(isEditing ? '修改成功' : '发布成功')
-      navigate(isEditing ? returnPath : '/profile', { replace: true })
+      navigate(returnPath, { replace: true })
     } catch (requestError) {
       message.error(getApiErrorMessage(requestError, '发布失败，请稍后重试'))
     } finally {
