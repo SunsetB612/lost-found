@@ -8,6 +8,7 @@ import com.ecnu.lostfound.domain.enums.MessageType;
 import com.ecnu.lostfound.file.ImageStorageService;
 import com.ecnu.lostfound.message.dto.ConversationResponse;
 import com.ecnu.lostfound.message.dto.MessageResponse;
+import com.ecnu.lostfound.message.dto.SystemNotificationResponse;
 import com.ecnu.lostfound.repository.ClaimRequestRepository;
 import com.ecnu.lostfound.repository.MessageRepository;
 import com.ecnu.lostfound.repository.UserRepository;
@@ -60,8 +61,12 @@ public class MessageService {
 
     @Transactional(readOnly = true)
     public List<MessageResponse> getMessages(Long claimId, String username) {
-        ClaimRequest claim = getApprovedConversation(claimId, username);
-        return messageRepository.findByClaimRequestIdOrderByCreatedAtAsc(claim.getId())
+        ClaimRequest claim = getConversationClaim(claimId, username);
+        return messageRepository
+                .findByClaimRequestIdAndMessageTypeNotOrderByCreatedAtAsc(
+                        claim.getId(),
+                        MessageType.SYSTEM
+                )
                 .stream()
                 .map(MessageResponse::from)
                 .toList();
@@ -122,11 +127,13 @@ public class MessageService {
     @Transactional
     public void markRead(Long claimId, String username) {
         User receiver = getUser(username);
-        ClaimRequest claim = getApprovedConversation(claimId, username);
+        ClaimRequest claim = getConversationClaim(claimId, username);
         List<Message> unreadMessages =
-                messageRepository.findByClaimRequestIdAndReceiverIdAndReadAtIsNull(
+                messageRepository
+                        .findByClaimRequestIdAndReceiverIdAndMessageTypeNotAndReadAtIsNull(
                         claim.getId(),
-                        receiver.getId()
+                        receiver.getId(),
+                        MessageType.SYSTEM
                 );
         if (unreadMessages.isEmpty()) {
             return;
@@ -140,10 +147,39 @@ public class MessageService {
     @Transactional(readOnly = true)
     public long getUnreadCount(String username) {
         User receiver = getUser(username);
-        return messageRepository.countUnreadForReceiver(
-                receiver.getId(),
-                ClaimStatus.APPROVED
-        );
+        return messageRepository.countUnreadForReceiver(receiver.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<SystemNotificationResponse> getSystemNotifications(
+            String username
+    ) {
+        User receiver = getUser(username);
+        return messageRepository
+                .findByReceiverIdAndMessageTypeOrderByCreatedAtAsc(
+                        receiver.getId(),
+                        MessageType.SYSTEM
+                )
+                .stream()
+                .map(SystemNotificationResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public void markSystemNotificationsRead(String username) {
+        User receiver = getUser(username);
+        List<Message> unread = messageRepository
+                .findByReceiverIdAndMessageTypeAndReadAtIsNull(
+                        receiver.getId(),
+                        MessageType.SYSTEM
+                );
+        if (unread.isEmpty()) {
+            return;
+        }
+
+        LocalDateTime readAt = LocalDateTime.now();
+        unread.forEach(message -> message.setReadAt(readAt));
+        messageRepository.saveAll(unread);
     }
 
     private ConversationResponse toConversation(
@@ -154,12 +190,16 @@ public class MessageService {
                 ? claim.getFoundItem().getUser()
                 : claim.getClaimant();
         Message latestMessage = messageRepository
-                .findTopByClaimRequestIdOrderByCreatedAtDesc(claim.getId())
+                .findTopByClaimRequestIdAndMessageTypeNotOrderByCreatedAtDesc(
+                        claim.getId(),
+                        MessageType.SYSTEM
+                )
                 .orElse(null);
         long unreadCount = messageRepository
-                .countByClaimRequestIdAndReceiverIdAndReadAtIsNull(
+                .countByClaimRequestIdAndReceiverIdAndMessageTypeNotAndReadAtIsNull(
                         claim.getId(),
-                        currentUser.getId()
+                        currentUser.getId(),
+                        MessageType.SYSTEM
                 );
 
         return new ConversationResponse(
@@ -171,18 +211,19 @@ public class MessageService {
                 otherUser.getUsername(),
                 otherUser.getAvatarUrl(),
                 latestMessage == null
-                        ? null
+                        ? "认领已通过，可以开始沟通"
                         : latestMessage.getMessageType() == MessageType.IMAGE
                                 ? "[图片]"
                                 : latestMessage.getContent(),
                 latestMessage == null
                         ? claim.getReviewedAt()
                         : latestMessage.getCreatedAt(),
-                unreadCount
+                unreadCount,
+                claim.getStatus()
         );
     }
 
-    private ClaimRequest getApprovedConversation(Long claimId, String username) {
+    private ClaimRequest getConversationClaim(Long claimId, String username) {
         ClaimRequest claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new IllegalArgumentException("认领申请不存在"));
         boolean participant =
@@ -191,6 +232,11 @@ public class MessageService {
         if (!participant) {
             throw new IllegalArgumentException("无权查看该会话");
         }
+        return claim;
+    }
+
+    private ClaimRequest getApprovedConversation(Long claimId, String username) {
+        ClaimRequest claim = getConversationClaim(claimId, username);
         if (claim.getStatus() != ClaimStatus.APPROVED) {
             throw new IllegalArgumentException("认领通过后才能发送站内消息");
         }

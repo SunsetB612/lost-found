@@ -1,5 +1,7 @@
 package com.ecnu.lostfound.message.dto;
 
+import com.ecnu.lostfound.domain.enums.ClaimStatus;
+
 import java.time.LocalDateTime;
 
 public record ConversationResponse(
@@ -12,6 +14,7 @@ public record ConversationResponse(
         String otherAvatarUrl,
         String latestMessage,
         LocalDateTime latestMessageAt,
-        long unreadCount
+        long unreadCount,
+        ClaimStatus claimStatus
 ) {
 }

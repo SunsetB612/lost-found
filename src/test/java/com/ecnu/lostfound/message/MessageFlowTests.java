@@ -104,8 +104,16 @@ class MessageFlowTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].claimId").value(claimId))
                 .andExpect(jsonPath("$[0].otherUsername").value(ownerUsername))
-                .andExpect(jsonPath("$[0].unreadCount").value(1))
+                .andExpect(jsonPath("$[0].unreadCount").value(0))
                 .andExpect(jsonPath("$[0].latestMessage")
+                        .value("认领已通过，可以开始沟通"))
+                .andExpect(jsonPath("$[0].claimStatus").value("APPROVED"));
+
+        mockMvc.perform(get("/api/messages/system")
+                        .session(claimantSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].content")
                         .value("认领申请已通过，现在可以通过站内消息沟通归还方式。"));
 
         mockMvc.perform(get("/api/claims/{id}/messages", claimId)
@@ -126,19 +134,26 @@ class MessageFlowTests {
         mockMvc.perform(get("/api/messages/unread-count")
                         .session(ownerSession))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.unreadCount").value(1));
+                .andExpect(jsonPath("$.unreadCount").value(2));
 
         mockMvc.perform(get("/api/claims/{id}/messages", claimId)
                         .session(ownerSession))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[1].content")
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].content")
                         .value("你好，我今晚可以去图书馆取吗？"));
 
         mockMvc.perform(post("/api/claims/{id}/messages/read", claimId)
                         .session(ownerSession))
                 .andExpect(status().isNoContent());
 
+        mockMvc.perform(get("/api/messages/unread-count")
+                        .session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1));
+        mockMvc.perform(post("/api/messages/system/read")
+                        .session(ownerSession))
+                .andExpect(status().isNoContent());
         mockMvc.perform(get("/api/messages/unread-count")
                         .session(ownerSession))
                 .andExpect(status().isOk())
@@ -159,7 +174,7 @@ class MessageFlowTests {
         mockMvc.perform(get("/api/messages/conversations")
                         .session(claimantSession))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].unreadCount").value(2))
+                .andExpect(jsonPath("$[0].unreadCount").value(1))
                 .andExpect(jsonPath("$[0].latestMessage")
                         .value("可以，晚上七点图书馆一楼见。"));
 
@@ -212,6 +227,15 @@ class MessageFlowTests {
         );
         mockMvc.perform(get("/api/claims/{id}/messages", pendingClaimId)
                         .session(outsiderSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(post("/api/claims/{id}/messages", pendingClaimId)
+                        .session(outsiderSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content": "这条消息不应发送成功"}
+                                """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("认领通过后才能发送站内消息"));
     }

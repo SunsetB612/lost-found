@@ -3,6 +3,7 @@ package com.ecnu.lostfound.message;
 import com.ecnu.lostfound.message.dto.ConversationResponse;
 import com.ecnu.lostfound.message.dto.MessageCreateRequest;
 import com.ecnu.lostfound.message.dto.MessageResponse;
+import com.ecnu.lostfound.message.dto.SystemNotificationResponse;
 import com.ecnu.lostfound.message.dto.UnreadCountResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,19 @@ public class MessageController {
         return new UnreadCountResponse(
                 messageService.getUnreadCount(authentication.getName())
         );
+    }
+
+    @GetMapping("/messages/system")
+    public List<SystemNotificationResponse> systemNotifications(
+            Authentication authentication
+    ) {
+        return messageService.getSystemNotifications(authentication.getName());
+    }
+
+    @PostMapping("/messages/system/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markSystemNotificationsRead(Authentication authentication) {
+        messageService.markSystemNotificationsRead(authentication.getName());
     }
 
     @GetMapping("/claims/{claimId}/messages")

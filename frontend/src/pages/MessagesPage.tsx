@@ -1,5 +1,7 @@
 import {
-  MessageOutlined,
+  EyeOutlined,
+  FileTextOutlined,
+  NotificationOutlined,
   PictureOutlined,
   SendOutlined,
 } from '@ant-design/icons'
@@ -13,6 +15,7 @@ import {
   Image,
   Input,
   Spin,
+  Tag,
 } from 'antd'
 import dayjs from 'dayjs'
 import {
@@ -26,7 +29,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, getApiErrorMessage } from '../api/client'
 import { useAuth } from '../auth-context'
 import ItemDetailModal from '../components/ItemDetailModal'
-import type { ChatMessage, Conversation } from '../types'
+import { claimStatusColors, claimStatusLabels } from '../constants'
+import type {
+  ChatMessage,
+  Conversation,
+  SystemNotification,
+} from '../types'
 
 function conversationTime(value?: string) {
   if (!value) {
@@ -51,6 +59,9 @@ function MessagesPage() {
   const { message } = AntApp.useApp()
   const [searchParams, setSearchParams] = useSearchParams()
   const [conversations, setConversations] = useState<Conversation[]>([])
+  const [systemNotifications, setSystemNotifications] = useState<
+    SystemNotification[]
+  >([])
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState('')
   const [loading, setLoading] = useState(true)
@@ -63,17 +74,32 @@ function MessagesPage() {
   const messageEndRef = useRef<HTMLDivElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
 
+  const systemView = searchParams.get('view') === 'system'
   const requestedClaimId = Number(searchParams.get('claimId'))
   const activeConversation =
-    conversations.find(
-      (conversation) => conversation.claimId === requestedClaimId,
-    ) ?? conversations[0]
+    systemView
+      ? undefined
+      : (conversations.find(
+          (conversation) => conversation.claimId === requestedClaimId,
+        ) ?? conversations[0])
   const selectedClaimId = activeConversation?.claimId ?? null
+  const systemUnreadCount = systemNotifications.filter(
+    (notification) => !notification.readAt,
+  ).length
+  const latestSystemNotification =
+    systemNotifications[systemNotifications.length - 1]
 
   const selectConversation = (claimId: number) => {
     setSearchParams({ claimId: String(claimId) }, { replace: true })
     setMessages([])
     setThreadLoading(true)
+    setThreadError(null)
+  }
+
+  const selectSystemNotifications = () => {
+    setSearchParams({ view: 'system' }, { replace: true })
+    setMessages([])
+    setThreadLoading(false)
     setThreadError(null)
   }
 
@@ -83,9 +109,16 @@ function MessagesPage() {
 
     const loadConversations = async () => {
       try {
-        const { data } = await api.get<Conversation[]>('/messages/conversations')
+        const [conversationResponse, notificationResponse] =
+          await Promise.all([
+            api.get<Conversation[]>('/messages/conversations'),
+            api.get<SystemNotification[]>(
+              '/messages/system',
+            ),
+          ])
         if (active) {
-          setConversations(data)
+          setConversations(conversationResponse.data)
+          setSystemNotifications(notificationResponse.data)
           setError(null)
         }
       } catch (requestError) {
@@ -109,6 +142,40 @@ function MessagesPage() {
       window.clearInterval(timer)
     }
   }, [])
+
+  useEffect(() => {
+    if (
+      !systemView ||
+      !systemNotifications.some((notification) => !notification.readAt)
+    ) {
+      return
+    }
+
+    let active = true
+    api
+      .post('/messages/system/read')
+      .then(() => {
+        if (!active) {
+          return
+        }
+        const readAt = new Date().toISOString()
+        setSystemNotifications((current) =>
+          current.map((notification) =>
+            notification.readAt
+              ? notification
+              : { ...notification, readAt },
+          ),
+        )
+        window.dispatchEvent(new Event('messages-updated'))
+      })
+      .catch(() => {
+        // 下次轮询时会自动重试。
+      })
+
+    return () => {
+      active = false
+    }
+  }, [systemNotifications, systemView])
 
   useEffect(() => {
     if (!selectedClaimId) {
@@ -297,7 +364,7 @@ function MessagesPage() {
         <div className="conversation-heading">
           <div>
             <h1>站内消息</h1>
-            <p>仅展示认领已通过的会话</p>
+            <p>查看认领通知与审核通过后的沟通消息</p>
           </div>
           {conversations.length > 0 && (
             <span>{conversations.length} 个会话</span>
@@ -318,56 +385,141 @@ function MessagesPage() {
             <div className="conversation-loading">
               <Spin />
             </div>
-          ) : conversations.length === 0 ? (
-            <Empty
-              description="暂无沟通记录"
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-            />
           ) : (
-            conversations.map((conversation) => (
+            <>
               <button
-                className={`conversation-item${
-                  conversation.claimId === selectedClaimId ? ' active' : ''
+                className={`conversation-item system-conversation${
+                  systemView ? ' active' : ''
                 }`}
-                key={conversation.claimId}
-                onClick={() => selectConversation(conversation.claimId)}
+                onClick={selectSystemNotifications}
                 type="button"
               >
-                <Avatar
-                  className="conversation-avatar"
-                  size={44}
-                  src={conversation.otherAvatarUrl}
-                >
-                  {conversation.otherUsername.slice(0, 1).toUpperCase()}
-                </Avatar>
+                <span className="system-conversation-avatar">
+                  <NotificationOutlined />
+                </span>
                 <span className="conversation-copy">
                   <span className="conversation-title-row">
-                    <strong>{conversation.otherUsername}</strong>
+                    <strong>系统通知</strong>
                     <time>
-                      {conversationTime(conversation.latestMessageAt)}
+                      {conversationTime(
+                        latestSystemNotification?.createdAt,
+                      )}
                     </time>
                   </span>
                   <span className="conversation-preview">
-                    {conversation.latestMessage ||
-                      '认领已通过，可以开始沟通归还方式'}
+                    {latestSystemNotification?.content || '暂无系统通知'}
                   </span>
                 </span>
-                {conversation.unreadCount > 0 && (
+                {systemUnreadCount > 0 && (
                   <Badge
                     className="conversation-unread"
-                    count={conversation.unreadCount}
+                    count={systemUnreadCount}
                     overflowCount={99}
                     size="small"
                   />
                 )}
               </button>
-            ))
+
+              {conversations.length > 0 &&
+                conversations.map((conversation) => (
+                    <button
+                      className={`conversation-item${
+                        conversation.claimId === selectedClaimId
+                          ? ' active'
+                          : ''
+                      }`}
+                      key={conversation.claimId}
+                      onClick={() =>
+                        selectConversation(conversation.claimId)
+                      }
+                      type="button"
+                    >
+                      <Avatar
+                        className="conversation-avatar"
+                        size={44}
+                        src={conversation.otherAvatarUrl}
+                      >
+                        {conversation.otherUsername
+                          .slice(0, 1)
+                          .toUpperCase()}
+                      </Avatar>
+                      <span className="conversation-copy">
+                        <span className="conversation-title-row">
+                          <strong>{conversation.otherUsername}</strong>
+                          <time>
+                            {conversationTime(
+                              conversation.latestMessageAt,
+                            )}
+                          </time>
+                        </span>
+                        <span className="conversation-preview">
+                          {conversation.latestMessage ||
+                            '认领已通过，可以开始沟通归还方式'}
+                        </span>
+                      </span>
+                      {conversation.unreadCount > 0 && (
+                        <Badge
+                          className="conversation-unread"
+                          count={conversation.unreadCount}
+                          overflowCount={99}
+                          size="small"
+                        />
+                      )}
+                    </button>
+                  ))}
+            </>
           )}
         </div>
       </aside>
 
       <section className="chat-panel">
-        {!activeConversation ? (
+        {systemView ? (
+          <>
+            <header className="chat-header system-notification-header">
+              <span className="system-notification-header-icon">
+                <NotificationOutlined />
+              </span>
+              <div className="chat-heading-copy">
+                <strong>系统通知</strong>
+              </div>
+            </header>
+            <div className="system-notification-list">
+              {systemNotifications.length === 0 ? (
+                <div className="chat-empty">
+                  <Empty
+                    description="暂无系统通知"
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  />
+                </div>
+              ) : (
+                [...systemNotifications].reverse().map((notification) => (
+                  <button
+                    className="system-notification-card"
+                    key={notification.id}
+                    onClick={() =>
+                      navigate(`/claims/${notification.claimId}`)
+                    }
+                    type="button"
+                  >
+                    <div className="system-notification-card-head">
+                      <strong>{notification.itemTitle}</strong>
+                      <Tag
+                        color={claimStatusColors[notification.claimStatus]}
+                      >
+                        {claimStatusLabels[notification.claimStatus]}
+                      </Tag>
+                    </div>
+                    <p>{notification.content}</p>
+                    <span>
+                      {messageTime(notification.createdAt)}
+                      <em>查看认领</em>
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </>
+        ) : !activeConversation ? (
           <div className="chat-empty">
             <Empty
               description={
@@ -393,6 +545,8 @@ function MessagesPage() {
               </div>
               <div className="chat-header-actions">
                 <Button
+                  className="chat-header-action"
+                  icon={<EyeOutlined />}
                   size="small"
                   onClick={() =>
                     setSelectedItemId(activeConversation.itemId)
@@ -401,6 +555,8 @@ function MessagesPage() {
                   查看物品
                 </Button>
                 <Button
+                  className="chat-header-action"
+                  icon={<FileTextOutlined />}
                   size="small"
                   onClick={() =>
                     navigate(`/claims/${activeConversation.claimId}`)
@@ -419,10 +575,7 @@ function MessagesPage() {
               ) : threadError ? (
                 <Alert message={threadError} showIcon type="error" />
               ) : messages.length === 0 ? (
-                <div className="chat-start">
-                  <MessageOutlined />
-                  <p>可以开始沟通归还时间、地点和物品细节了。</p>
-                </div>
+                <div className="chat-start" />
               ) : (
                 messages.map((chatMessage) => {
                   if (chatMessage.messageType === 'SYSTEM') {
@@ -480,40 +633,50 @@ function MessagesPage() {
               <div ref={messageEndRef} />
             </div>
 
-            <div className="chat-composer">
-              <input
-                accept="image/jpeg,image/png,image/webp"
-                className="chat-image-input"
-                onChange={handleImageSelection}
-                ref={imageInputRef}
-                type="file"
-              />
-              <Button
-                aria-label="发送图片"
-                disabled={sending}
-                icon={<PictureOutlined />}
-                loading={imageSending}
-                onClick={() => imageInputRef.current?.click()}
-                title="发送图片"
-              />
-              <Input.TextArea
-                autoSize={{ minRows: 1, maxRows: 4 }}
-                maxLength={1000}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={handleComposerKeyDown}
-                placeholder="输入消息，Enter 发送，Shift + Enter 换行"
-                value={draft}
-              />
-              <Button
-                icon={<SendOutlined />}
-                disabled={imageSending}
-                loading={sending}
-                onClick={() => void sendMessage()}
-                type="primary"
-              >
-                发送
-              </Button>
-            </div>
+            {activeConversation.claimStatus === 'APPROVED' ? (
+              <div className="chat-composer">
+                <input
+                  accept="image/jpeg,image/png,image/webp"
+                  className="chat-image-input"
+                  onChange={handleImageSelection}
+                  ref={imageInputRef}
+                  type="file"
+                />
+                <Button
+                  aria-label="发送图片"
+                  disabled={sending}
+                  icon={<PictureOutlined />}
+                  loading={imageSending}
+                  onClick={() => imageInputRef.current?.click()}
+                  title="发送图片"
+                />
+                <Input.TextArea
+                  autoSize={{ minRows: 1, maxRows: 4 }}
+                  maxLength={1000}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={handleComposerKeyDown}
+                  placeholder="输入消息，Enter 发送，Shift + Enter 换行"
+                  value={draft}
+                />
+                <Button
+                  icon={<SendOutlined />}
+                  disabled={imageSending}
+                  loading={sending}
+                  onClick={() => void sendMessage()}
+                  type="primary"
+                >
+                  发送
+                </Button>
+              </div>
+            ) : (
+              <div className="chat-composer-locked">
+                {activeConversation.claimStatus === 'PENDING'
+                  ? '认领申请正在审核中，通过后即可发送消息'
+                  : activeConversation.claimStatus === 'REJECTED'
+                    ? '该认领申请未通过，无法继续沟通'
+                    : '该认领申请已取消，无法继续沟通'}
+              </div>
+            )}
           </>
         )}
       </section>
