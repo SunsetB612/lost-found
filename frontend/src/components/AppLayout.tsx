@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth-context'
+import { useRealtimeEvents } from '../realtime'
 import type { UnreadCount } from '../types'
 
 const { Header, Content } = Layout
@@ -26,6 +27,7 @@ function AppLayout() {
   const location = useLocation()
   const { user, loading, logout } = useAuth()
   const [unreadCount, setUnreadCount] = useState(0)
+  useRealtimeEvents(Boolean(user))
   const navItems = [
     { key: '/', icon: <HomeOutlined />, label: '首页' },
   ]
@@ -63,11 +65,9 @@ function AppLayout() {
 
     loadUnreadCount()
     window.addEventListener('messages-updated', handleMessagesUpdated)
-    const timer = window.setInterval(loadUnreadCount, 30_000)
 
     return () => {
       active = false
-      window.clearInterval(timer)
       window.removeEventListener('messages-updated', handleMessagesUpdated)
     }
   }, [user, location.pathname])

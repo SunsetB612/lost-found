@@ -136,10 +136,13 @@ function MessagesPage() {
     }
 
     void loadConversations()
-    const timer = window.setInterval(loadConversations, 15_000)
+    const handleUpdated = () => {
+      void loadConversations()
+    }
+    window.addEventListener('messages-updated', handleUpdated)
     return () => {
       active = false
-      window.clearInterval(timer)
+      window.removeEventListener('messages-updated', handleUpdated)
     }
   }, [])
 
@@ -169,7 +172,7 @@ function MessagesPage() {
         window.dispatchEvent(new Event('messages-updated'))
       })
       .catch(() => {
-        // 下次轮询时会自动重试。
+        // 后续消息刷新时会自动重试。
       })
 
     return () => {
@@ -227,10 +230,13 @@ function MessagesPage() {
     }
 
     void loadMessages(true)
-    const timer = window.setInterval(() => loadMessages(false), 8_000)
+    const handleUpdated = () => {
+      void loadMessages(false)
+    }
+    window.addEventListener('messages-updated', handleUpdated)
     return () => {
       active = false
-      window.clearInterval(timer)
+      window.removeEventListener('messages-updated', handleUpdated)
     }
   }, [selectedClaimId, user?.id])
 

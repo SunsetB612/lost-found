@@ -12,6 +12,7 @@ import com.ecnu.lostfound.message.dto.SystemNotificationResponse;
 import com.ecnu.lostfound.repository.ClaimRequestRepository;
 import com.ecnu.lostfound.repository.MessageRepository;
 import com.ecnu.lostfound.repository.UserRepository;
+import com.ecnu.lostfound.realtime.RealtimeEventService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +32,7 @@ public class MessageService {
     private final ClaimRequestRepository claimRepository;
     private final ImageStorageService imageStorageService;
     private final UserRepository userRepository;
+    private final RealtimeEventService realtimeEventService;
 
     @Transactional(readOnly = true)
     public List<ConversationResponse> getConversations(String username) {
@@ -91,7 +94,9 @@ public class MessageService {
                 content.trim(),
                 MessageType.TEXT
         );
-        return MessageResponse.from(messageRepository.save(message));
+        Message saved = messageRepository.save(message);
+        publishMessageEvent(saved);
+        return MessageResponse.from(saved);
     }
 
     @Transactional
@@ -117,7 +122,9 @@ public class MessageService {
                     receiver,
                     imageUrl
             );
-            return MessageResponse.from(messageRepository.save(message));
+            Message saved = messageRepository.save(message);
+            publishMessageEvent(saved);
+            return MessageResponse.from(saved);
         } catch (RuntimeException exception) {
             imageStorageService.delete(imageUrl);
             throw exception;
@@ -142,6 +149,11 @@ public class MessageService {
         LocalDateTime readAt = LocalDateTime.now();
         unreadMessages.forEach(message -> message.setReadAt(readAt));
         messageRepository.saveAll(unreadMessages);
+        realtimeEventService.publish(
+                receiver.getId(),
+                "unread-updated",
+                Map.of("claimId", claim.getId())
+        );
     }
 
     @Transactional(readOnly = true)
@@ -180,6 +192,11 @@ public class MessageService {
         LocalDateTime readAt = LocalDateTime.now();
         unread.forEach(message -> message.setReadAt(readAt));
         messageRepository.saveAll(unread);
+        realtimeEventService.publish(
+                receiver.getId(),
+                "unread-updated",
+                Map.of("system", true)
+        );
     }
 
     private ConversationResponse toConversation(
@@ -246,5 +263,21 @@ public class MessageService {
     private User getUser(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在"));
+    }
+
+    private void publishMessageEvent(Message message) {
+        publishUserMessageEvent(message, message.getReceiver());
+        publishUserMessageEvent(message, message.getSender());
+    }
+
+    private void publishUserMessageEvent(Message message, User user) {
+        realtimeEventService.publish(
+                user.getId(),
+                "message-created",
+                Map.of(
+                        "claimId", message.getClaimRequest().getId(),
+                        "messageId", message.getId()
+                )
+        );
     }
 }

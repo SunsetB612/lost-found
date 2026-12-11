@@ -19,6 +19,7 @@ import com.ecnu.lostfound.repository.ItemQuestionRepository;
 import com.ecnu.lostfound.repository.ItemRepository;
 import com.ecnu.lostfound.repository.MessageRepository;
 import com.ecnu.lostfound.repository.UserRepository;
+import com.ecnu.lostfound.realtime.RealtimeEventService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +40,7 @@ public class ClaimService {
     private final ItemQuestionRepository questionRepository;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final RealtimeEventService realtimeEventService;
 
     @Transactional(readOnly = true)
     public List<ClaimQuestionResponse> getClaimQuestions(
@@ -105,13 +107,12 @@ public class ClaimService {
         item.setStatus(ItemStatus.CLAIMING);
         itemRepository.save(item);
         ClaimRequest saved = claimRepository.save(claim);
-        messageRepository.save(Message.create(
+        saveSystemMessage(
                 saved,
                 claimant,
                 item.getUser(),
-                "有一条新的认领申请",
-                MessageType.SYSTEM
-        ));
+                "有一条新的认领申请"
+        );
         return ClaimResponse.from(saved);
     }
 
@@ -193,13 +194,12 @@ public class ClaimService {
         }
         claim.setNote(trimToNull(request.note()));
         ClaimRequest saved = claimRepository.save(claim);
-        messageRepository.save(Message.create(
+        saveSystemMessage(
                 saved,
                 claim.getClaimant(),
                 claim.getFoundItem().getUser(),
-                "认领申请已更新",
-                MessageType.SYSTEM
-        ));
+                "认领申请已更新"
+        );
         return ClaimResponse.from(saved);
     }
 
@@ -221,26 +221,24 @@ public class ClaimService {
                 other.setStatus(ClaimStatus.REJECTED);
                 other.setReviewedAt(LocalDateTime.now());
                 other.setRejectReason("其他认领申请已通过");
-                messageRepository.save(Message.create(
+                saveSystemMessage(
                         other,
                         item.getUser(),
                         other.getClaimant(),
-                        "认领申请未通过",
-                        MessageType.SYSTEM
-                ));
+                        "认领申请未通过"
+                );
             }
         }
 
         item.setStatus(ItemStatus.RESOLVED);
         itemRepository.save(item);
         ClaimRequest saved = claimRepository.save(claim);
-        messageRepository.save(Message.create(
+        saveSystemMessage(
                 saved,
                 item.getUser(),
                 saved.getClaimant(),
-                "认领申请已通过，现在可以通过站内消息沟通归还方式。",
-                MessageType.SYSTEM
-        ));
+                "认领申请已通过，现在可以通过站内消息沟通归还方式。"
+        );
         return ClaimResponse.from(saved);
     }
 
@@ -264,13 +262,12 @@ public class ClaimService {
         );
         ClaimRequest saved = claimRepository.save(claim);
         restoreItemIfNoPendingClaims(item);
-        messageRepository.save(Message.create(
+        saveSystemMessage(
                 saved,
                 item.getUser(),
                 claim.getClaimant(),
-                "认领申请未通过",
-                MessageType.SYSTEM
-        ));
+                "认领申请未通过"
+        );
         return ClaimResponse.from(saved);
     }
 
@@ -286,13 +283,12 @@ public class ClaimService {
         claim.setReviewedAt(LocalDateTime.now());
         ClaimRequest saved = claimRepository.save(claim);
         restoreItemIfNoPendingClaims(claim.getFoundItem());
-        messageRepository.save(Message.create(
+        saveSystemMessage(
                 saved,
                 claim.getClaimant(),
                 claim.getFoundItem().getUser(),
-                "认领申请已取消",
-                MessageType.SYSTEM
-        ));
+                "认领申请已取消"
+        );
         return ClaimResponse.from(saved);
     }
 
@@ -382,6 +378,30 @@ public class ClaimService {
     private User getUser(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在"));
+    }
+
+    private Message saveSystemMessage(
+            ClaimRequest claim,
+            User sender,
+            User receiver,
+            String content
+    ) {
+        Message message = messageRepository.save(Message.create(
+                claim,
+                sender,
+                receiver,
+                content,
+                MessageType.SYSTEM
+        ));
+        realtimeEventService.publish(
+                receiver.getId(),
+                "system-notification",
+                Map.of(
+                        "claimId", claim.getId(),
+                        "messageId", message.getId()
+                )
+        );
+        return message;
     }
 
     private String trimToNull(String value) {
