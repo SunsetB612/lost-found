@@ -122,8 +122,7 @@ public class ProfileService {
         return (int) items.stream()
                 .filter(item ->
                         item.getStatus() == ItemStatus.OPEN
-                                || item.getStatus() == ItemStatus.CLAIMING
-                                || item.getStatus() == ItemStatus.AWAITING_RETURN)
+                                || item.getStatus() == ItemStatus.CLAIMING)
                 .count();
     }
 

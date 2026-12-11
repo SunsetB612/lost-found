@@ -26,6 +26,7 @@ import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -59,6 +60,18 @@ class ClaimFlowTests {
 
     @AfterEach
     void cleanUp() {
+        if (itemId != null) {
+            claimRepository.findByFoundItemIdOrderByCreatedAtDesc(itemId)
+                    .forEach(claim -> {
+                        messageRepository.deleteAll(
+                                messageRepository
+                                        .findByClaimRequestIdOrderByCreatedAtAsc(
+                                                claim.getId()
+                                        )
+                        );
+                        claimRepository.delete(claim);
+                    });
+        }
         if (claimId != null) {
             claimRepository.findById(claimId).ifPresent(claim -> {
                 messageRepository.deleteAll(
@@ -157,6 +170,47 @@ class ClaimFlowTests {
                 .andReturn();
         claimId = number(claimResult, "$.id");
 
+        mockMvc.perform(get("/api/items/{id}", itemId)
+                        .session(claimantSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myClaimId").value(claimId))
+                .andExpect(jsonPath("$.myClaimStatus").value("PENDING"))
+                .andExpect(jsonPath("$.myClaimAttemptCount").value(1));
+
+        String updateBody = """
+                {
+                  "note": "补充说明已更新",
+                  "answers": [
+                    {"questionId": %d, "answerText": "黑色（已修改）"},
+                    {"questionId": %d, "answerText": "灰色耳机盒左侧有划痕"}
+                  ]
+                }
+                """.formatted(questionIds.get(0), questionIds.get(1));
+
+        mockMvc.perform(put("/api/claims/{id}", claimId)
+                        .session(claimantSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.note").value("补充说明已更新"))
+                .andExpect(jsonPath("$.answers[0].answerText").value("黑色（已修改）"));
+
+        mockMvc.perform(put("/api/claims/{id}", claimId)
+                        .session(ownerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("只能修改自己的认领申请"));
+
+        mockMvc.perform(get("/api/messages/system")
+                        .session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[1].claimStatus").value("PENDING"))
+                .andExpect(jsonPath("$[1].content")
+                        .value("认领申请已更新"));
+
         mockMvc.perform(get("/api/items")
                         .param("status", "OPEN")
                         .param("includeClaiming", "true"))
@@ -168,7 +222,7 @@ class ClaimFlowTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(claimBody))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("你已经提交过认领申请"));
+                .andExpect(jsonPath("$.message").value("该物品已有待审核或已通过的认领申请"));
 
         mockMvc.perform(get("/api/claims/received").session(ownerSession))
                 .andExpect(status().isOk())
@@ -180,13 +234,20 @@ class ClaimFlowTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"));
 
+        mockMvc.perform(put("/api/claims/{id}", claimId)
+                        .session(claimantSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("只有等待审核的认领申请可以修改"));
+
         mockMvc.perform(get("/api/claims/mine").session(claimantSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("APPROVED"));
 
         Item item = itemRepository.findById(itemId).orElseThrow();
         org.junit.jupiter.api.Assertions.assertEquals(
-                "AWAITING_RETURN",
+                "RESOLVED",
                 item.getStatus().name()
         );
 
@@ -194,6 +255,120 @@ class ClaimFlowTests {
                         .session(outsiderSession))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("该物品当前不能申请认领"));
+    }
+
+    @Test
+    void claimantCanRetryButOnlyThreeTimes() throws Exception {
+        ownerUsername = uniqueUsername("owner");
+        claimantUsername = uniqueUsername("claimant");
+        MockHttpSession ownerSession = registerAndLogin(ownerUsername);
+        MockHttpSession claimantSession = registerAndLogin(claimantUsername);
+
+        String eventTime = LocalDateTime.now()
+                .minusHours(1)
+                .format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        MvcResult itemResult = mockMvc.perform(multipart("/api/items")
+                        .file(new MockMultipartFile(
+                                "image",
+                                "item.png",
+                                MediaType.IMAGE_PNG_VALUE,
+                                new byte[]{1, 2, 3}
+                        ))
+                        .param("title", "黑色耳机盒")
+                        .param("description", "教学楼拾到")
+                        .param("type", "FOUND")
+                        .param("category", "ELECTRONICS")
+                        .param("color", "黑色")
+                        .param("location", "教学楼")
+                        .param("eventTime", eventTime)
+                        .param("questions", "盒内有什么？")
+                        .session(ownerSession))
+                .andExpect(status().isCreated())
+                .andReturn();
+        itemId = number(itemResult, "$.id");
+
+        MvcResult questionsResult = mockMvc.perform(
+                        get("/api/items/{id}/claim-questions", itemId)
+                                .session(claimantSession)
+                )
+                .andExpect(status().isOk())
+                .andReturn();
+        Long questionId = number(questionsResult, "$[0].id");
+        String claimBody = """
+                {
+                  "note": "第一次申请",
+                  "answers": [
+                    {"questionId": %d, "answerText": "一副耳机"}
+                  ]
+                }
+                """.formatted(questionId);
+
+        MvcResult claimResult = mockMvc.perform(
+                        post("/api/items/{id}/claims", itemId)
+                                .session(claimantSession)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(claimBody)
+                )
+                .andExpect(status().isCreated())
+                .andReturn();
+        claimId = number(claimResult, "$.id");
+
+        mockMvc.perform(post("/api/claims/{id}/cancel", claimId)
+                        .session(claimantSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        mockMvc.perform(get("/api/claims/{id}", claimId)
+                        .session(claimantSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attemptCount").value(1))
+                .andExpect(jsonPath("$.canRetry").value(true));
+
+        for (int attempt = 2; attempt <= 3; attempt++) {
+            MvcResult retryResult = mockMvc.perform(
+                            post("/api/items/{id}/claims", itemId)
+                                    .session(claimantSession)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(claimBody)
+                    )
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            claimId = number(retryResult, "$.id");
+
+            mockMvc.perform(post("/api/claims/{id}/cancel", claimId)
+                            .session(claimantSession))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("CANCELLED"));
+        }
+
+        mockMvc.perform(post("/api/items/{id}/claims", itemId)
+                        .session(claimantSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(claimBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "同一物品最多提交 3 次认领申请"
+                ));
+
+        mockMvc.perform(get("/api/items/{id}", itemId)
+                        .session(claimantSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myClaimStatus").value("CANCELLED"))
+                .andExpect(jsonPath("$.myClaimAttemptCount").value(3));
+
+        mockMvc.perform(get("/api/claims/{id}", claimId)
+                        .session(claimantSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attemptCount").value(3))
+                .andExpect(jsonPath("$.canRetry").value(false));
+
+        mockMvc.perform(get("/api/messages/system")
+                        .session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[5].claimStatus").value("CANCELLED"))
+                .andExpect(jsonPath("$[5].content")
+                        .value("认领申请已取消"));
     }
 
     private MockHttpSession registerAndLogin(String username) throws Exception {

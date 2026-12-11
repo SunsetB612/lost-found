@@ -9,7 +9,7 @@ public record ClaimAnswerRequest(
         Long questionId,
 
         @NotBlank(message = "验证问题答案不能为空")
-        @Size(max = 1000, message = "验证问题答案不能超过 1000 个字符")
+        @Size(max = 500, message = "验证问题答案不能超过 500 个字符")
         String answerText
 ) {
 }

@@ -11,6 +11,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -59,6 +60,15 @@ public class ClaimController {
             Authentication authentication
     ) {
         return claimService.getDetail(claimId, authentication.getName());
+    }
+
+    @PutMapping("/claims/{claimId}")
+    public ClaimResponse update(
+            @PathVariable Long claimId,
+            @Valid @RequestBody ClaimCreateRequest request,
+            Authentication authentication
+    ) {
+        return claimService.update(claimId, request, authentication.getName());
     }
 
     @PostMapping("/claims/{claimId}/approve")

@@ -1,6 +1,7 @@
 package com.ecnu.lostfound.item.dto;
 
 import com.ecnu.lostfound.domain.entity.Item;
+import com.ecnu.lostfound.domain.enums.ClaimStatus;
 import com.ecnu.lostfound.domain.enums.ItemStatus;
 import com.ecnu.lostfound.domain.enums.ItemType;
 
@@ -24,11 +25,24 @@ public record ItemResponse(
         List<String> imageUrls,
         ItemStatus status,
         List<String> questions,
+        Long myClaimId,
+        ClaimStatus myClaimStatus,
+        int myClaimAttemptCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
 
     public static ItemResponse from(Item item, boolean includeQuestions) {
+        return from(item, includeQuestions, null, null, 0);
+    }
+
+    public static ItemResponse from(
+            Item item,
+            boolean includeQuestions,
+            Long myClaimId,
+            ClaimStatus myClaimStatus,
+            int myClaimAttemptCount
+    ) {
         List<String> questions = includeQuestions
                 ? item.getQuestions().stream()
                         .sorted(Comparator.comparing(q -> q.getSortOrder() == null
@@ -63,6 +77,9 @@ public record ItemResponse(
                 imageUrls,
                 item.getStatus(),
                 questions,
+                myClaimId,
+                myClaimStatus,
+                myClaimAttemptCount,
                 item.getCreatedAt(),
                 item.getUpdatedAt()
         );

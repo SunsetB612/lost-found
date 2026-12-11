@@ -21,7 +21,7 @@ import {
 } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { api, getApiErrorMessage } from '../api/client'
 import { useAuth } from '../auth-context'
 import ClaimFormModal from './ClaimFormModal'
@@ -47,6 +47,7 @@ function ItemDetailModal({
   onChanged,
 }: ItemDetailModalProps) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { user } = useAuth()
   const { message, modal } = App.useApp()
   const [item, setItem] = useState<ItemDetail | null>(null)
@@ -84,6 +85,9 @@ function ItemDetailModal({
   }, [itemId, user])
 
   const isOwner = item && user?.id === item.ownerId
+  const claimAttemptCount = item?.myClaimAttemptCount ?? 0
+  const hasExistingClaim = Boolean(item?.myClaimId)
+  const claimLimitReached = claimAttemptCount >= 3
   const currentError =
     error && error.id === itemId ? error.message : null
   const loading =
@@ -110,6 +114,41 @@ function ItemDetailModal({
     const nextIndex =
       (activeImageIndex + offset + imageUrls.length) % imageUrls.length
     setActiveImageUrl(imageUrls[nextIndex])
+  }
+
+  const showClaimFeedback = (
+    type: 'info' | 'warning',
+    content: string,
+  ) => {
+    message.open({
+      content,
+      duration: 2,
+      key: 'claim-action-feedback',
+      type,
+    })
+  }
+
+  const handleClaimApplication = () => {
+    if (!item) {
+      return
+    }
+    if (hasExistingClaim && item.myClaimStatus === 'PENDING') {
+      showClaimFeedback('info', '该物品的认领申请正在审核中')
+      return
+    }
+    if (hasExistingClaim && item.myClaimStatus === 'APPROVED') {
+      showClaimFeedback('info', '该物品的认领申请已通过')
+      return
+    }
+    if (claimLimitReached) {
+      showClaimFeedback('warning', '申请认领次数已达到上限')
+      return
+    }
+    if (item.status !== 'OPEN' && item.status !== 'CLAIMING') {
+      showClaimFeedback('warning', '该物品当前不能申请认领')
+      return
+    }
+    setClaimOpen(true)
   }
 
   const handleClose = () => {
@@ -285,7 +324,8 @@ function ItemDetailModal({
               <div className="detail-modal-actions">
                 {!user &&
                   item.type === 'FOUND' &&
-                  item.status === 'OPEN' && (
+                  (item.status === 'OPEN' ||
+                    item.status === 'CLAIMING') && (
                     <Button
                       type="primary"
                       onClick={() => {
@@ -301,20 +341,29 @@ function ItemDetailModal({
                 {user &&
                   !isOwner &&
                   item.type === 'FOUND' &&
-                  item.status === 'OPEN' && (
+                  hasExistingClaim && (
                     <Button
-                      type="primary"
-                      onClick={() => setClaimOpen(true)}
+                      onClick={() => {
+                        if (item.myClaimId) {
+                          const claimPath = `/claims/${item.myClaimId}`
+                          onClose()
+                          if (location.pathname !== claimPath) {
+                            navigate(claimPath)
+                          }
+                        }
+                      }}
                     >
-                      申请认领
+                      查看认领申请
                     </Button>
                   )}
                 {user &&
                   !isOwner &&
-                  item.type === 'FOUND' &&
-                  item.status === 'CLAIMING' && (
-                    <Button type="primary" onClick={() => setClaimOpen(true)}>
-                      继续申请认领
+                  item.type === 'FOUND' && (
+                    <Button
+                      type="primary"
+                      onClick={handleClaimApplication}
+                    >
+                      申请认领
                     </Button>
                   )}
                 {isOwner && item.status !== 'CLOSED' && (

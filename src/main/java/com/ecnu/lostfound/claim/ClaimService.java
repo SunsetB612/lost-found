@@ -64,14 +64,24 @@ public class ClaimService {
         User claimant = getUser(username);
         validateClaimable(item, claimant);
 
-        boolean duplicate = claimRepository
-                .existsByFoundItemIdAndClaimantIdAndStatusIn(
+        long activeClaimCount = claimRepository
+                .countByItemAndClaimantAndStatusIn(
                         itemId,
                         claimant.getId(),
                         EnumSet.of(ClaimStatus.PENDING, ClaimStatus.APPROVED)
                 );
-        if (duplicate) {
-            throw new IllegalArgumentException("你已经提交过认领申请");
+        if (activeClaimCount > 0) {
+            throw new IllegalArgumentException(
+                    "该物品已有待审核或已通过的认领申请"
+            );
+        }
+
+        long attemptCount = claimRepository
+                .countByItemAndClaimant(itemId, claimant.getId());
+        if (attemptCount >= 3) {
+            throw new IllegalArgumentException(
+                    "同一物品最多提交 3 次认领申请"
+            );
         }
 
         List<ItemQuestion> questions =
@@ -94,7 +104,15 @@ public class ClaimService {
 
         item.setStatus(ItemStatus.CLAIMING);
         itemRepository.save(item);
-        return ClaimResponse.from(claimRepository.save(claim));
+        ClaimRequest saved = claimRepository.save(claim);
+        messageRepository.save(Message.create(
+                saved,
+                claimant,
+                item.getUser(),
+                "有一条新的认领申请",
+                MessageType.SYSTEM
+        ));
+        return ClaimResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -119,7 +137,70 @@ public class ClaimService {
     public ClaimResponse getDetail(Long claimId, String username) {
         ClaimRequest claim = getClaim(claimId);
         validateParticipant(claim, username);
-        return ClaimResponse.from(claim);
+        boolean claimant = claim.getClaimant().getEmail().equals(username);
+        int attemptCount = claimant
+                ? (int) claimRepository.countByItemAndClaimant(
+                        claim.getFoundItem().getId(),
+                        claim.getClaimant().getId()
+                )
+                : 0;
+        boolean canRetry = claimant
+                && (claim.getStatus() == ClaimStatus.REJECTED
+                        || claim.getStatus() == ClaimStatus.CANCELLED)
+                && attemptCount < 3;
+        return ClaimResponse.from(claim, attemptCount, canRetry);
+    }
+
+    @Transactional
+    public ClaimResponse update(
+            Long claimId,
+            ClaimCreateRequest request,
+            String username
+    ) {
+        ClaimRequest claim = getClaim(claimId);
+        if (!claim.getClaimant().getEmail().equals(username)) {
+            throw new IllegalArgumentException("只能修改自己的认领申请");
+        }
+        if (claim.getStatus() != ClaimStatus.PENDING) {
+            throw new IllegalArgumentException("只有等待审核的认领申请可以修改");
+        }
+
+        List<ItemQuestion> questions =
+                questionRepository.findByItemIdOrderByIdAsc(
+                        claim.getFoundItem().getId()
+                );
+        Map<Long, String> answerMap = validateAnswers(
+                questions,
+                request.answers()
+        );
+        Map<Long, ClaimAnswer> existingAnswers = new HashMap<>();
+        for (ClaimAnswer answer : claim.getAnswers()) {
+            existingAnswers.put(answer.getItemQuestion().getId(), answer);
+        }
+
+        claim.getAnswers().removeIf(answer ->
+                !answerMap.containsKey(answer.getItemQuestion().getId())
+        );
+        for (ItemQuestion question : questions) {
+            ClaimAnswer answer = existingAnswers.get(question.getId());
+            if (answer == null) {
+                answer = ClaimAnswer.create(question, answerMap.get(question.getId()));
+                answer.setClaimRequest(claim);
+                claim.getAnswers().add(answer);
+            } else {
+                answer.setAnswerText(answerMap.get(question.getId()));
+            }
+        }
+        claim.setNote(trimToNull(request.note()));
+        ClaimRequest saved = claimRepository.save(claim);
+        messageRepository.save(Message.create(
+                saved,
+                claim.getClaimant(),
+                claim.getFoundItem().getUser(),
+                "认领申请已更新",
+                MessageType.SYSTEM
+        ));
+        return ClaimResponse.from(saved);
     }
 
     @Transactional
@@ -140,10 +221,17 @@ public class ClaimService {
                 other.setStatus(ClaimStatus.REJECTED);
                 other.setReviewedAt(LocalDateTime.now());
                 other.setRejectReason("其他认领申请已通过");
+                messageRepository.save(Message.create(
+                        other,
+                        item.getUser(),
+                        other.getClaimant(),
+                        "认领申请未通过",
+                        MessageType.SYSTEM
+                ));
             }
         }
 
-        item.setStatus(ItemStatus.AWAITING_RETURN);
+        item.setStatus(ItemStatus.RESOLVED);
         itemRepository.save(item);
         ClaimRequest saved = claimRepository.save(claim);
         messageRepository.save(Message.create(
@@ -176,6 +264,13 @@ public class ClaimService {
         );
         ClaimRequest saved = claimRepository.save(claim);
         restoreItemIfNoPendingClaims(item);
+        messageRepository.save(Message.create(
+                saved,
+                item.getUser(),
+                claim.getClaimant(),
+                "认领申请未通过",
+                MessageType.SYSTEM
+        ));
         return ClaimResponse.from(saved);
     }
 
@@ -191,6 +286,13 @@ public class ClaimService {
         claim.setReviewedAt(LocalDateTime.now());
         ClaimRequest saved = claimRepository.save(claim);
         restoreItemIfNoPendingClaims(claim.getFoundItem());
+        messageRepository.save(Message.create(
+                saved,
+                claim.getClaimant(),
+                claim.getFoundItem().getUser(),
+                "认领申请已取消",
+                MessageType.SYSTEM
+        ));
         return ClaimResponse.from(saved);
     }
 

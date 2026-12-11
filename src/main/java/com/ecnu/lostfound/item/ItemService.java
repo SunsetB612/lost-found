@@ -3,13 +3,16 @@ package com.ecnu.lostfound.item;
 import com.ecnu.lostfound.domain.entity.Item;
 import com.ecnu.lostfound.domain.entity.ItemImage;
 import com.ecnu.lostfound.domain.entity.ItemQuestion;
+import com.ecnu.lostfound.domain.entity.ClaimRequest;
 import com.ecnu.lostfound.domain.entity.User;
+import com.ecnu.lostfound.domain.enums.ClaimStatus;
 import com.ecnu.lostfound.domain.enums.ItemStatus;
 import com.ecnu.lostfound.domain.enums.ItemType;
 import com.ecnu.lostfound.file.ImageStorageService;
 import com.ecnu.lostfound.item.dto.ItemForm;
 import com.ecnu.lostfound.item.dto.ItemResponse;
 import com.ecnu.lostfound.repository.ItemRepository;
+import com.ecnu.lostfound.repository.ClaimRequestRepository;
 import com.ecnu.lostfound.repository.UserRepository;
 import com.ecnu.lostfound.web.PageResponse;
 import jakarta.persistence.criteria.Predicate;
@@ -32,6 +35,7 @@ import java.util.Locale;
 public class ItemService {
 
     private final ItemRepository itemRepository;
+    private final ClaimRequestRepository claimRepository;
     private final UserRepository userRepository;
     private final ImageStorageService imageStorageService;
 
@@ -128,7 +132,28 @@ public class ItemService {
                 .orElseThrow(() -> new IllegalArgumentException("物品不存在"));
         boolean owner = currentEmail != null
                 && item.getUser().getEmail().equals(currentEmail);
-        return ItemResponse.from(item, owner);
+        if (currentEmail == null) {
+            return ItemResponse.from(item, owner);
+        }
+
+        User currentUser = getUser(currentEmail);
+        int claimAttemptCount = (int) claimRepository
+                .countByItemAndClaimant(itemId, currentUser.getId());
+        List<ClaimRequest> claimHistory = claimRepository
+                .findByItemAndClaimantOrderByLatest(
+                        itemId,
+                        currentUser.getId()
+                );
+        ClaimRequest latestClaim = claimHistory.isEmpty()
+                ? null
+                : claimHistory.get(0);
+        return ItemResponse.from(
+                item,
+                owner,
+                latestClaim == null ? null : latestClaim.getId(),
+                latestClaim == null ? null : latestClaim.getStatus(),
+                claimAttemptCount
+        );
     }
 
     @Transactional(readOnly = true)
@@ -278,8 +303,7 @@ public class ItemService {
                 if (status == ItemStatus.OPEN && includeClaiming) {
                     predicates.add(root.get("status").in(
                             ItemStatus.OPEN,
-                            ItemStatus.CLAIMING,
-                            ItemStatus.AWAITING_RETURN
+                            ItemStatus.CLAIMING
                     ));
                 } else {
                     predicates.add(builder.equal(root.get("status"), status));

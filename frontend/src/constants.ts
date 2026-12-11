@@ -48,7 +48,6 @@ export const typeLabels: Record<ItemType, string> = {
 export const statusLabels: Record<ItemStatus, string> = {
   OPEN: '进行中',
   CLAIMING: '认领中',
-  AWAITING_RETURN: '待归还',
   RESOLVED: '已完成',
   CLOSED: '已关闭',
 }
@@ -56,7 +55,6 @@ export const statusLabels: Record<ItemStatus, string> = {
 export const statusColors: Record<ItemStatus, string> = {
   OPEN: 'green',
   CLAIMING: 'blue',
-  AWAITING_RETURN: 'gold',
   RESOLVED: 'cyan',
   CLOSED: 'default',
 }

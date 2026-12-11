@@ -11,6 +11,7 @@ interface ClaimFormValues {
 }
 
 interface ClaimFormModalProps {
+  claim?: Claim
   itemId: number
   itemTitle: string
   onClose: () => void
@@ -18,6 +19,7 @@ interface ClaimFormModalProps {
 }
 
 function ClaimFormModal({
+  claim,
   itemId,
   itemTitle,
   onClose,
@@ -25,12 +27,23 @@ function ClaimFormModal({
 }: ClaimFormModalProps) {
   const { message } = App.useApp()
   const [form] = Form.useForm<ClaimFormValues>()
-  const [questions, setQuestions] = useState<ClaimQuestion[]>([])
-  const [loading, setLoading] = useState(true)
+  const editing = Boolean(claim)
+  const [questions, setQuestions] = useState<ClaimQuestion[]>(
+    () =>
+      claim?.answers.map((answer) => ({
+        id: answer.questionId,
+        questionText: answer.questionText,
+      })) ?? [],
+  )
+  const [loading, setLoading] = useState(!claim)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (claim) {
+      return
+    }
+
     let active = true
     api
       .get<ClaimQuestion[]>(`/items/${itemId}/claim-questions`)
@@ -53,22 +66,31 @@ function ClaimFormModal({
     return () => {
       active = false
     }
-  }, [itemId])
+  }, [claim, itemId])
 
   const submit = async (values: ClaimFormValues) => {
     setSubmitting(true)
     try {
-      const { data } = await api.post<Claim>(`/items/${itemId}/claims`, {
+      const payload = {
         note: values.note?.trim() || null,
         answers: questions.map((question) => ({
           questionId: question.id,
           answerText: values.answers[question.id].trim(),
         })),
-      })
-      message.success('认领申请已提交')
+      }
+      const request = claim
+        ? api.put<Claim>(`/claims/${claim.id}`, payload)
+        : api.post<Claim>(`/items/${itemId}/claims`, payload)
+      const { data } = await request
+      message.success(editing ? '认领申请已更新' : '认领申请已提交')
       onSubmitted(data)
     } catch (requestError) {
-      message.error(getApiErrorMessage(requestError, '认领申请提交失败'))
+      message.error(
+        getApiErrorMessage(
+          requestError,
+          editing ? '认领申请修改失败' : '认领申请提交失败',
+        ),
+      )
     } finally {
       setSubmitting(false)
     }
@@ -80,14 +102,16 @@ function ClaimFormModal({
       footer={null}
       onCancel={onClose}
       open
-      title="申请认领"
+      title={editing ? '修改认领申请' : '申请认领'}
       width={620}
     >
       <Paragraph type="secondary">
         申请物品：{itemTitle}
       </Paragraph>
       <Paragraph type="secondary">
-        请根据真实细节回答问题。答案仅提交给招领发布者审核，不会公开展示。
+        {editing
+          ? '修改后仍保持等待审核状态。答案仅提交给招领发布者审核，不会公开展示。'
+          : '请根据真实细节回答问题。答案仅提交给招领发布者审核，不会公开展示。'}
       </Paragraph>
 
       {loading ? (
@@ -97,7 +121,20 @@ function ClaimFormModal({
       ) : error ? (
         <Alert message={error} showIcon type="error" />
       ) : (
-        <Form form={form} layout="vertical" onFinish={submit}>
+        <Form
+          form={form}
+          initialValues={{
+            note: claim?.note,
+            answers: Object.fromEntries(
+              claim?.answers.map((answer) => [
+                answer.questionId,
+                answer.answerText,
+              ]) ?? [],
+            ),
+          }}
+          layout="vertical"
+          onFinish={submit}
+        >
           {questions.map((question, index) => (
             <Form.Item
               key={question.id}
@@ -107,7 +144,7 @@ function ClaimFormModal({
             >
               <Input.TextArea
                 autoSize={{ minRows: 2, maxRows: 5 }}
-                maxLength={1000}
+                maxLength={500}
                 placeholder="填写只有真正失主知道的细节"
                 showCount
               />
@@ -117,7 +154,7 @@ function ClaimFormModal({
           <Form.Item label="补充说明" name="note">
             <Input.TextArea
               autoSize={{ minRows: 3, maxRows: 6 }}
-              maxLength={1000}
+              maxLength={500}
               placeholder="可以补充丢失时间、地点或其他情况"
               showCount
             />
@@ -130,7 +167,7 @@ function ClaimFormModal({
             size="large"
             type="primary"
           >
-            提交认领申请
+            {editing ? '保存修改' : '提交认领申请'}
           </Button>
         </Form>
       )}

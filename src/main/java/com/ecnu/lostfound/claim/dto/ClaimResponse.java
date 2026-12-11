@@ -22,10 +22,20 @@ public record ClaimResponse(
         String rejectReason,
         List<ClaimAnswerResponse> answers,
         LocalDateTime reviewedAt,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        int attemptCount,
+        boolean canRetry
 ) {
 
     public static ClaimResponse from(ClaimRequest claim) {
+        return from(claim, 0, false);
+    }
+
+    public static ClaimResponse from(
+            ClaimRequest claim,
+            int attemptCount,
+            boolean canRetry
+    ) {
         List<ClaimAnswerResponse> answers = claim.getAnswers().stream()
                 .sorted(Comparator.comparing(
                         ClaimAnswer::getItemQuestion,
@@ -52,7 +62,9 @@ public record ClaimResponse(
                 claim.getRejectReason(),
                 answers,
                 claim.getReviewedAt(),
-                claim.getCreatedAt()
+                claim.getCreatedAt(),
+                attemptCount,
+                canRetry
         );
     }
 }

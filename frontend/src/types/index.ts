@@ -3,7 +3,6 @@ export type ItemType = 'LOST' | 'FOUND'
 export type ItemStatus =
   | 'OPEN'
   | 'CLAIMING'
-  | 'AWAITING_RETURN'
   | 'RESOLVED'
   | 'CLOSED'
 
@@ -35,6 +34,9 @@ export interface ItemSummary {
   imageUrl?: string
   imageUrls?: string[]
   status: ItemStatus
+  myClaimId?: number
+  myClaimStatus?: ClaimStatus
+  myClaimAttemptCount?: number
   createdAt: string
 }
 
@@ -80,6 +82,8 @@ export interface Claim {
   answers: ClaimAnswer[]
   reviewedAt?: string
   createdAt: string
+  attemptCount: number
+  canRetry: boolean
 }
 
 export interface Conversation {
@@ -93,6 +97,7 @@ export interface Conversation {
   latestMessage?: string
   latestMessageAt?: string
   unreadCount: number
+  claimStatus: ClaimStatus
 }
 
 export interface ChatMessage {
@@ -104,6 +109,18 @@ export interface ChatMessage {
   content: string
   imageUrl?: string
   messageType: MessageType
+  readAt?: string
+  createdAt: string
+}
+
+export interface SystemNotification {
+  id: number
+  claimId: number
+  itemId: number
+  itemTitle: string
+  itemImageUrl?: string
+  content: string
+  claimStatus: ClaimStatus
   readAt?: string
   createdAt: string
 }
