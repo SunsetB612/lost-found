@@ -106,6 +106,7 @@ POST /api/items/{id}/claims
 GET  /api/claims/mine
 GET  /api/claims/received
 GET  /api/claims/{id}
+PUT  /api/claims/{id}
 POST /api/claims/{id}/approve
 POST /api/claims/{id}/reject
 POST /api/claims/{id}/cancel
@@ -122,6 +123,8 @@ GET /api/profile
 ```text
 GET  /api/messages/conversations
 GET  /api/messages/unread-count
+GET  /api/messages/system
+POST /api/messages/system/read
 GET  /api/claims/{claimId}/messages
 POST /api/claims/{claimId}/messages
 POST /api/claims/{claimId}/messages/images

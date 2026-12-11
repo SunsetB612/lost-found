@@ -151,16 +151,15 @@ claim_requests 1 ── N messages
 
 | 值 | 含义 |
 |---|---|
-| OPEN | 正常发布，可参与匹配 |
+| OPEN | 正常发布，可搜索和申请认领 |
 | CLAIMING | 正在处理认领申请 |
-| AWAITING_RETURN | 已确认认领，等待线下归还 |
-| RESOLVED | 物品已找回或已归还 |
+| RESOLVED | 认领已通过，平台流程已完成 |
 | CLOSED | 发布者关闭或内容失效 |
 
 建议流转：
 
 ```text
-OPEN → CLAIMING → AWAITING_RETURN → RESOLVED
+OPEN → CLAIMING → RESOLVED
 OPEN / CLAIMING → CLOSED
 ```
 
@@ -202,6 +201,7 @@ PENDING → CANCELLED
 - 每条物品最多上传 5 张图片，第一张作为列表主图。
 - 同一对失物和招领物品只能有一条匹配记录。
 - 只有 `FOUND` 物品的发布者需要设置认领验证问题。
+- 同一用户对同一物品最多提交 3 次认领申请；待审核时可直接修改，申请被拒绝或取消后可以立即重新提交。
 - 一个招领物品可以收到多份认领申请，但最终只能批准一份。
 - 认领通过后，应同时更新对应的失物和招领物品状态。
 - 只有状态为 `APPROVED` 的认领双方可以发送和查看站内消息。
