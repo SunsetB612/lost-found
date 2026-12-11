@@ -1,7 +1,7 @@
 import { LockOutlined, MailOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../api/client'
 import { useAuth } from '../auth-context'
 import AuthPageLayout from '../components/AuthPageLayout'
@@ -16,13 +16,11 @@ interface LoginValues {
 function LoginPage() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
 
   if (user) {
-    return <Navigate replace to={from} />
+    return <Navigate replace to="/" />
   }
 
   const handleSubmit = async (values: LoginValues) => {
@@ -30,7 +28,7 @@ function LoginPage() {
     setSubmitting(true)
     try {
       await login(values.email, values.password)
-      navigate(from, { replace: true })
+      navigate('/', { replace: true })
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, '邮箱或密码错误'))
     } finally {
@@ -95,7 +93,7 @@ function LoginPage() {
         </Form>
         <Paragraph style={{ margin: '18px 0 0', textAlign: 'center' }}>
           还没有账号？
-          <Link state={location.state} to="/register">
+          <Link to="/register">
             立即注册
           </Link>
         </Paragraph>

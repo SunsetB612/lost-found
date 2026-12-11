@@ -1,7 +1,7 @@
 import { LockOutlined, MailOutlined, UserOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../api/client'
 import { useAuth } from '../auth-context'
 import AuthPageLayout from '../components/AuthPageLayout'
@@ -18,14 +18,11 @@ interface RegisterValues {
 function RegisterPage() {
   const { user, register } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
-
   if (user) {
-    return <Navigate replace to={from} />
+    return <Navigate replace to="/" />
   }
 
   const handleSubmit = async (values: RegisterValues) => {
@@ -33,7 +30,7 @@ function RegisterPage() {
     setSubmitting(true)
     try {
       await register(values)
-      navigate(from, { replace: true })
+      navigate('/', { replace: true })
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, '注册失败，请稍后重试'))
     } finally {
@@ -153,7 +150,7 @@ function RegisterPage() {
         </Form>
         <Paragraph style={{ margin: '18px 0 0', textAlign: 'center' }}>
           已有账号？
-          <Link state={location.state} to="/login">
+          <Link to="/login">
             返回登录
           </Link>
         </Paragraph>
