@@ -256,11 +256,7 @@ function PublishItemPage() {
         >
           <Input
             maxLength={50}
-            placeholder={
-              itemType === 'LOST'
-                ? '例如：黑色耳机盒'
-                : '例如：捡到一个黑色耳机盒'
-            }
+            placeholder="例如：黑色耳机盒"
             showCount
           />
         </Form.Item>

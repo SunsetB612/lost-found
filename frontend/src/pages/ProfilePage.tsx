@@ -1,4 +1,5 @@
 import {
+  ArrowRightOutlined,
   CameraOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -27,7 +28,7 @@ import {
 import dayjs from 'dayjs'
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, getApiErrorMessage } from '../api/client'
 import { useAuth } from '../auth-context'
 import ItemCard from '../components/ItemCard'
@@ -65,6 +66,7 @@ function ProfileMetric({ icon, title, value, tone }: ProfileMetricProps) {
 
 function ProfilePage() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { refresh } = useAuth()
   const { message } = AntApp.useApp()
   const [profile, setProfile] = useState<ProfileData | null>(null)
@@ -78,9 +80,23 @@ function ProfilePage() {
   const [usernameModalOpen, setUsernameModalOpen] = useState(false)
   const [usernameSaving, setUsernameSaving] = useState(false)
   const [avatarSaving, setAvatarSaving] = useState(false)
-  const [activeSection, setActiveSection] = useState<ProfileSection>('items')
   const [usernameForm] = Form.useForm<UsernameFormValues>()
   const avatarInputRef = useRef<HTMLInputElement>(null)
+  const sectionParam = searchParams.get('section')
+  const activeSection: ProfileSection =
+    sectionParam === 'claims' || sectionParam === 'received'
+      ? sectionParam
+      : 'items'
+
+  const selectSection = (section: ProfileSection) => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (section === 'items') {
+      nextParams.delete('section')
+    } else {
+      nextParams.set('section', section)
+    }
+    setSearchParams(nextParams, { replace: true })
+  }
 
   useEffect(() => {
     let active = true
@@ -295,7 +311,7 @@ function ProfilePage() {
             <div className="profile-content-switcher">
               <Segmented
                 onChange={(value) =>
-                  setActiveSection(value as ProfileSection)
+                  selectSection(value as ProfileSection)
                 }
                 options={[
                   {
@@ -461,28 +477,38 @@ function ClaimRows({
     <div className="profile-claim-list">
       {claims.map((claim) => (
         <Card
-          className="claim-row-card"
+          className={`claim-row-card ${mode}`}
           hoverable
           key={claim.id}
           onClick={() => onOpen(claim.id)}
         >
           <div className="claim-row-main">
-            <div>
-              <h3>{claim.itemTitle}</h3>
-              <p>
-                {mode === 'mine'
-                  ? `发布者：${claim.ownerUsername}`
-                  : `申请人：${claim.claimantUsername}`}
-                <span> · </span>
-                {dayjs(claim.createdAt).format('YYYY-MM-DD HH:mm')}
-              </p>
-              {claim.note && (
-                <div className="claim-note">{claim.note}</div>
+            <div className="claim-row-thumbnail">
+              {claim.itemImageUrl ? (
+                <img alt="" src={claim.itemImageUrl} />
+              ) : (
+                <FileTextOutlined />
               )}
             </div>
-            <Tag color={claimStatusColors[claim.status]}>
-              {claimStatusLabels[claim.status]}
-            </Tag>
+            <div className="claim-row-copy">
+              <div className="claim-row-heading">
+                <h3>{claim.itemTitle}</h3>
+                <Tag color={claimStatusColors[claim.status]}>
+                  {claimStatusLabels[claim.status]}
+                </Tag>
+              </div>
+              <div className="claim-row-meta">
+                <span>
+                  {mode === 'mine'
+                    ? `物品发布者：${claim.ownerUsername}`
+                    : `申请人：${claim.claimantUsername}`}
+                </span>
+                <span>
+                  {dayjs(claim.createdAt).format('YYYY-MM-DD HH:mm')}
+                </span>
+              </div>
+            </div>
+            <ArrowRightOutlined className="claim-row-arrow" />
           </div>
         </Card>
       ))}
