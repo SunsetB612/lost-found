@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -70,20 +71,43 @@ public class ItemService {
             String email
     ) {
         Item item = getOwnedItem(itemId, email);
+        if (item.getStatus() != ItemStatus.OPEN) {
+            throw new IllegalArgumentException("只有进行中的信息可以修改");
+        }
         validateQuestions(form);
 
         List<String> previousImageUrls = existingImageUrls(item);
+        boolean retainedImagesSpecified =
+                Boolean.TRUE.equals(form.getImagesSpecified());
+        List<String> retainedImageUrls = !retainedImagesSpecified
+                ? previousImageUrls
+                : form.getRetainedImageUrls() == null
+                        ? List.of()
+                        : form.getRetainedImageUrls().stream().distinct().toList();
+        if (!previousImageUrls.containsAll(retainedImageUrls)) {
+            throw new IllegalArgumentException("包含不属于当前物品的图片");
+        }
         List<String> newImageUrls = storeImages(images);
+        List<String> finalImageUrls = new ArrayList<>(retainedImageUrls);
+        finalImageUrls.addAll(newImageUrls);
+        if (finalImageUrls.size() > 5) {
+            newImageUrls.forEach(imageStorageService::delete);
+            throw new IllegalArgumentException("最多上传 5 张图片");
+        }
+
+        boolean imagesChanged = !newImageUrls.isEmpty()
+                || (retainedImagesSpecified
+                        && !retainedImageUrls.equals(previousImageUrls));
         applyForm(item, form);
-        if (!newImageUrls.isEmpty()) {
-            replaceImages(item, newImageUrls);
+        if (imagesChanged) {
+            replaceImages(item, finalImageUrls);
         }
 
         try {
             Item saved = itemRepository.save(item);
-            if (!newImageUrls.isEmpty()) {
-                previousImageUrls.forEach(imageStorageService::delete);
-            }
+            previousImageUrls.stream()
+                    .filter(imageUrl -> !finalImageUrls.contains(imageUrl))
+                    .forEach(imageStorageService::delete);
             return ItemResponse.from(saved, true);
         } catch (RuntimeException exception) {
             newImageUrls.forEach(imageStorageService::delete);
@@ -97,6 +121,7 @@ public class ItemService {
             ItemType type,
             String category,
             String location,
+            LocalDate eventDate,
             ItemStatus status,
             boolean includeClaiming,
             int page,
@@ -109,6 +134,7 @@ public class ItemService {
                 type,
                 category,
                 location,
+                eventDate,
                 status,
                 includeClaiming
         );
@@ -132,6 +158,9 @@ public class ItemService {
                 .orElseThrow(() -> new IllegalArgumentException("物品不存在"));
         boolean owner = currentEmail != null
                 && item.getUser().getEmail().equals(currentEmail);
+        if (!owner && item.getStatus() == ItemStatus.CLOSED) {
+            throw new IllegalArgumentException("物品不存在或已关闭");
+        }
         if (currentEmail == null) {
             return ItemResponse.from(item, owner);
         }
@@ -168,7 +197,45 @@ public class ItemService {
     @Transactional
     public ItemResponse close(Long itemId, String email) {
         Item item = getOwnedItem(itemId, email);
+        if (item.getStatus() == ItemStatus.RESOLVED) {
+            throw new IllegalArgumentException("已完成的信息不能关闭");
+        }
         item.setStatus(ItemStatus.CLOSED);
+        return ItemResponse.from(itemRepository.save(item), true);
+    }
+
+    @Transactional
+    public ItemResponse resolve(Long itemId, String email) {
+        Item item = getOwnedItem(itemId, email);
+        if (item.getType() != ItemType.LOST) {
+            throw new IllegalArgumentException("只有遗失信息可以标记为已找回");
+        }
+        if (item.getStatus() == ItemStatus.CLOSED) {
+            throw new IllegalArgumentException("已关闭的信息不能标记为已找回");
+        }
+        item.setStatus(ItemStatus.RESOLVED);
+        return ItemResponse.from(itemRepository.save(item), true);
+    }
+
+    @Transactional
+    public ItemResponse reopen(Long itemId, String email) {
+        Item item = getOwnedItem(itemId, email);
+        if (item.getStatus() != ItemStatus.CLOSED) {
+            throw new IllegalArgumentException("只有已关闭的信息可以恢复");
+        }
+        boolean approvedClaim = claimRepository.existsByFoundItemIdAndStatus(
+                itemId,
+                ClaimStatus.APPROVED
+        );
+        if (approvedClaim) {
+            throw new IllegalArgumentException("该信息已有通过的认领，不能恢复");
+        }
+
+        boolean pendingClaim = claimRepository.existsByFoundItemIdAndStatus(
+                itemId,
+                ClaimStatus.PENDING
+        );
+        item.setStatus(pendingClaim ? ItemStatus.CLAIMING : ItemStatus.OPEN);
         return ItemResponse.from(itemRepository.save(item), true);
     }
 
@@ -281,11 +348,16 @@ public class ItemService {
             ItemType type,
             String category,
             String location,
+            LocalDate eventDate,
             ItemStatus status,
             boolean includeClaiming
     ) {
         return (root, query, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(builder.notEqual(
+                    root.get("status"),
+                    ItemStatus.CLOSED
+            ));
 
             if (type != null) {
                 predicates.add(builder.equal(root.get("type"), type));
@@ -299,6 +371,18 @@ public class ItemService {
             if (StringUtils.hasText(location)) {
                 predicates.add(builder.equal(root.get("location"), location.trim()));
             }
+            if (eventDate != null) {
+                predicates.add(builder.and(
+                        builder.greaterThanOrEqualTo(
+                                root.get("eventTime"),
+                                eventDate.atStartOfDay()
+                        ),
+                        builder.lessThan(
+                                root.get("eventTime"),
+                                eventDate.plusDays(1).atStartOfDay()
+                        )
+                ));
+            }
             if (status != null) {
                 if (status == ItemStatus.OPEN && includeClaiming) {
                     predicates.add(root.get("status").in(
@@ -311,11 +395,12 @@ public class ItemService {
             }
             if (StringUtils.hasText(keyword)) {
                 String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(builder.or(
+                Predicate textMatch = builder.or(
                         builder.like(builder.lower(root.get("title")), pattern),
                         builder.like(builder.lower(root.get("description")), pattern),
                         builder.like(builder.lower(root.get("location")), pattern)
-                ));
+                );
+                predicates.add(textMatch);
             }
 
             return builder.and(predicates.toArray(Predicate[]::new));

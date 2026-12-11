@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
@@ -155,6 +156,15 @@ class ItemFlowTests {
                 .andExpect(jsonPath("$.content[0].title").value(title))
                 .andExpect(jsonPath("$.content[0].questions").isEmpty());
 
+        mockMvc.perform(get("/api/items")
+                        .param("eventDate", eventTime.substring(0, 10))
+                        .param("type", "FOUND")
+                        .param("status", "OPEN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(
+                        "$.content[?(@.id == " + itemId + ")]"
+                ).exists());
+
         mockMvc.perform(get("/api/items/{id}", itemId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.questions").isEmpty());
@@ -163,9 +173,132 @@ class ItemFlowTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.questions[0]").value("耳机盒内部是什么颜色？"));
 
+        String retainedImageUrl = uploadedImageUrls.get(0);
+        mockMvc.perform(multipart(
+                                HttpMethod.PUT,
+                                "/api/items/{id}",
+                                itemId
+                        )
+                        .param("title", title)
+                        .param("description", "教学楼附近拾到，外观完好")
+                        .param("type", "FOUND")
+                        .param("category", "ELECTRONICS")
+                        .param("color", "黑色")
+                        .param("location", "教学楼")
+                        .param("eventTime", eventTime)
+                        .param("questions", "耳机盒内部是什么颜色？")
+                        .param("retainedImageUrls", retainedImageUrl)
+                        .param("imagesSpecified", "true")
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageUrl").value(retainedImageUrl))
+                .andExpect(jsonPath("$.imageUrls.length()").value(1));
+
         mockMvc.perform(post("/api/items/{id}/close", itemId).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLOSED"));
+
+        mockMvc.perform(get("/api/items")
+                        .param("q", title))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        mockMvc.perform(get("/api/items/{id}", itemId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("物品不存在或已关闭"));
+
+        mockMvc.perform(get("/api/items/{id}", itemId).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+
+        mockMvc.perform(post("/api/items/{id}/reopen", itemId)
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OPEN"));
+
+        mockMvc.perform(get("/api/items")
+                        .param("q", title)
+                        .param("status", "OPEN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        mockMvc.perform(get("/api/items/{id}", itemId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OPEN"));
+    }
+
+    @Test
+    void ownerCanMarkLostItemResolved() throws Exception {
+        username = "resolve_" + UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 10);
+        String email = emailFor(username);
+        String password = "testpass123";
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "%s",
+                                  "username": "%s",
+                                  "password": "%s",
+                                  "confirmPassword": "%s"
+                                }
+                                """.formatted(email, username, password, password)))
+                .andExpect(status().isCreated());
+
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("email", email)
+                        .param("password", password))
+                .andExpect(status().isNoContent())
+                .andReturn();
+        MockHttpSession session =
+                (MockHttpSession) loginResult.getRequest().getSession(false);
+
+        String eventTime = LocalDateTime.now()
+                .minusHours(1)
+                .format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        MvcResult createResult = mockMvc.perform(multipart("/api/items")
+                        .param("title", "寻找校园卡")
+                        .param("description", "在食堂遗失")
+                        .param("type", "LOST")
+                        .param("category", "CARD")
+                        .param("color", "蓝色")
+                        .param("location", "食堂")
+                        .param("eventTime", eventTime)
+                        .session(session))
+                .andExpect(status().isCreated())
+                .andReturn();
+        itemId = Long.valueOf(
+                JsonPath.read(
+                        createResult.getResponse().getContentAsString(),
+                        "$.id"
+                ).toString()
+        );
+
+        mockMvc.perform(post("/api/items/{id}/resolve", itemId)
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RESOLVED"));
+
+        mockMvc.perform(multipart(
+                                HttpMethod.PUT,
+                                "/api/items/{id}",
+                                itemId
+                        )
+                        .param("title", "寻找校园卡")
+                        .param("description", "在食堂遗失")
+                        .param("type", "LOST")
+                        .param("category", "CARD")
+                        .param("color", "蓝色")
+                        .param("location", "食堂")
+                        .param("eventTime", eventTime)
+                        .session(session))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("只有进行中的信息可以修改"));
     }
 
     private String emailFor(String username) {

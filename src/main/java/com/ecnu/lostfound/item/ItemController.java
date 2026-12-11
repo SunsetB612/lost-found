@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -38,6 +40,9 @@ public class ItemController {
             @RequestParam(required = false) ItemType type,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String location,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate eventDate,
             @RequestParam(required = false) ItemStatus status,
             @RequestParam(defaultValue = "false") boolean includeClaiming,
             @RequestParam(defaultValue = "0") int page,
@@ -48,6 +53,7 @@ public class ItemController {
                 type,
                 category,
                 location,
+                eventDate,
                 status,
                 includeClaiming,
                 page,
@@ -109,6 +115,22 @@ public class ItemController {
             Authentication authentication
     ) {
         return itemService.close(itemId, authentication.getName());
+    }
+
+    @PostMapping("/{itemId}/resolve")
+    public ItemResponse resolve(
+            @PathVariable Long itemId,
+            Authentication authentication
+    ) {
+        return itemService.resolve(itemId, authentication.getName());
+    }
+
+    @PostMapping("/{itemId}/reopen")
+    public ItemResponse reopen(
+            @PathVariable Long itemId,
+            Authentication authentication
+    ) {
+        return itemService.reopen(itemId, authentication.getName());
     }
 
     private List<MultipartFile> mergeImages(

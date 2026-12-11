@@ -46,4 +46,8 @@ public class ItemForm {
 
     @Size(max = 5, message = "最多设置 5 个验证问题")
     private List<@NotBlank(message = "验证问题不能为空") String> questions;
+
+    private List<String> retainedImageUrls;
+
+    private Boolean imagesSpecified;
 }
