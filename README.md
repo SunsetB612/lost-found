@@ -95,6 +95,8 @@ GET  /api/items
 GET  /api/items/{id}
 GET  /api/items/mine
 PUT  /api/items/{id}
+POST /api/items/{id}/resolve
+POST /api/items/{id}/reopen
 POST /api/items/{id}/close
 ```
 
