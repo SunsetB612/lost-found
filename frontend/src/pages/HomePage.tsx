@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Col,
+  DatePicker,
   Empty,
   Input,
   Pagination,
@@ -11,8 +12,8 @@ import {
   Select,
   Spin,
 } from 'antd'
+import type { Dayjs } from 'dayjs'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { api, getApiErrorMessage } from '../api/client'
 import ItemCard from '../components/ItemCard'
 import ItemDetailModal from '../components/ItemDetailModal'
@@ -24,6 +25,7 @@ interface Filters {
   category: string
   type: 'ALL' | 'LOST' | 'FOUND'
   status: 'OPEN' | 'RESOLVED' | 'ALL'
+  eventDate: Dayjs | null
 }
 
 const defaultFilters: Filters = {
@@ -31,10 +33,10 @@ const defaultFilters: Filters = {
   category: 'ALL',
   type: 'ALL',
   status: 'ALL',
+  eventDate: null,
 }
 
 function HomePage() {
-  const navigate = useNavigate()
   const [filters, setFilters] = useState<Filters>(defaultFilters)
   const [appliedFilters, setAppliedFilters] =
     useState<Filters>(defaultFilters)
@@ -62,6 +64,8 @@ function HomePage() {
               ? undefined
               : appliedFilters.status,
           includeClaiming: appliedFilters.status === 'OPEN' ? true : undefined,
+          eventDate:
+            appliedFilters.eventDate?.format('YYYY-MM-DD') ?? undefined,
           page,
           size: 12,
         },
@@ -105,7 +109,7 @@ function HomePage() {
               setFilters((current) => ({ ...current, q: event.target.value }))
             }
             onPressEnter={applySearch}
-            placeholder="搜索物品、地点或日期"
+            placeholder="搜索物品或地点"
             prefix={<SearchOutlined />}
             value={filters.q}
           />
@@ -143,6 +147,16 @@ function HomePage() {
               { value: 'ALL', label: '全部状态' },
             ]}
             value={filters.status}
+          />
+          <DatePicker
+            allowClear
+            className="search-select"
+            format="YYYY-MM-DD"
+            onChange={(eventDate) =>
+              setFilters((current) => ({ ...current, eventDate }))
+            }
+            placeholder="全部日期"
+            value={filters.eventDate}
           />
           <Button
             className="search-submit"
@@ -191,19 +205,9 @@ function HomePage() {
       ) : (
         <Card className="empty-panel">
           <Empty
-            description={
-              <span>
-                暂无符合条件的信息
-                <br />
-                换个关键词，或发布一条新的遗失／招领信息。
-              </span>
-            }
+            description="暂无符合条件的信息"
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-          >
-            <Button type="primary" onClick={() => navigate('/items/new')}>
-              发布信息
-            </Button>
-          </Empty>
+          />
         </Card>
       )}
 

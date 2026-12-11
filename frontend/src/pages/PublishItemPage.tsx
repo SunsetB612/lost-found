@@ -19,7 +19,12 @@ import type { UploadFile } from 'antd'
 import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom'
 import { api, getApiErrorMessage } from '../api/client'
 import {
   categoryOptions,
@@ -128,6 +133,7 @@ function ImageUploadField({
 
 function PublishItemPage() {
   const [searchParams] = useSearchParams()
+  const location = useLocation()
   const { id } = useParams()
   const { message } = App.useApp()
   const [form] = Form.useForm()
@@ -135,6 +141,8 @@ function PublishItemPage() {
   const [submitting, setSubmitting] = useState(false)
   const [loadingItem, setLoadingItem] = useState(Boolean(id))
   const isEditing = Boolean(id)
+  const returnPath =
+    (location.state as { from?: string } | null)?.from ?? '/'
   const initialType = isEditing
     ? 'LOST'
     : searchParams.get('type') === 'FOUND'
@@ -154,6 +162,17 @@ function PublishItemPage() {
         if (!active) {
           return
         }
+        if (data.status !== 'OPEN') {
+          message.warning('当前状态的信息不能修改')
+          navigate(returnPath, { replace: true })
+          return
+        }
+        const imageUrls =
+          data.imageUrls && data.imageUrls.length > 0
+            ? data.imageUrls
+            : data.imageUrl
+              ? [data.imageUrl]
+              : []
         form.setFieldsValue({
           type: data.type,
           title: data.title,
@@ -163,7 +182,12 @@ function PublishItemPage() {
           location: data.location,
           eventTime: dayjs(data.eventTime),
           questions: data.questions,
-          images: [],
+          images: imageUrls.map((imageUrl, index) => ({
+            name: `原有图片 ${index + 1}`,
+            status: 'done' as const,
+            uid: `existing-image-${index}`,
+            url: imageUrl,
+          })),
         })
       })
       .catch((requestError) => {
@@ -179,7 +203,7 @@ function PublishItemPage() {
     return () => {
       active = false
     }
-  }, [form, id, message, navigate])
+  }, [form, id, message, navigate, returnPath])
 
   const handleSubmit = async (values: PublishValues) => {
     setSubmitting(true)
@@ -196,8 +220,13 @@ function PublishItemPage() {
       values.images?.forEach((file) => {
         if (file.originFileObj) {
           body.append('images', file.originFileObj)
+        } else if (file.url) {
+          body.append('retainedImageUrls', file.url)
         }
       })
+      if (isEditing) {
+        body.append('imagesSpecified', 'true')
+      }
 
       if (values.type === 'FOUND') {
         values.questions
@@ -218,7 +247,7 @@ function PublishItemPage() {
           })
       await request
       message.success(isEditing ? '修改成功' : '发布成功')
-      navigate('/profile', { replace: true })
+      navigate(isEditing ? returnPath : '/profile', { replace: true })
     } catch (requestError) {
       message.error(getApiErrorMessage(requestError, '发布失败，请稍后重试'))
     } finally {
@@ -240,11 +269,6 @@ function PublishItemPage() {
           layout="vertical"
           onFinish={handleSubmit}
         >
-        {isEditing && (
-          <p className="privacy-hint">
-            不重新选择图片时，将保留原有物品图片。
-          </p>
-        )}
         <Form.Item hidden name="type">
           <Input />
         </Form.Item>
@@ -346,7 +370,7 @@ function PublishItemPage() {
             type="inner"
           >
             <p className="privacy-hint">
-              这些问题只在用户申请认领时展示，不会出现在公开详情页。
+              验证问题仅在申请认领时展示
             </p>
             <Form.List initialValue={['']} name="questions">
               {(fields, { add, remove }) => (

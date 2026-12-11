@@ -161,8 +161,8 @@ function ItemDetailModal({
       return
     }
     modal.confirm({
-      title: '关闭这条发布？',
-      content: '关闭后将不再作为有效信息展示。',
+      title: '确认关闭该信息？',
+      content: '关闭后，其他用户将无法查看该信息',
       okText: '确认',
       cancelText: '取消',
       onOk: async () => {
@@ -175,6 +175,54 @@ function ItemDetailModal({
           message.success('已关闭')
         } catch (requestError) {
           message.error(getApiErrorMessage(requestError, '关闭失败'))
+        }
+      },
+    })
+  }
+
+  const resolveItem = () => {
+    if (!item) {
+      return
+    }
+    modal.confirm({
+      title: '确认已找回物品？',
+      content: '确认后，该帖子将标记为已完成',
+      okText: '确认',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          const { data } = await api.post<ItemDetail>(
+            `/items/${item.id}/resolve`,
+          )
+          setItem(data)
+          onChanged?.()
+          message.success('已标记为找回')
+        } catch (requestError) {
+          message.error(getApiErrorMessage(requestError, '操作失败'))
+        }
+      },
+    })
+  }
+
+  const reopenItem = () => {
+    if (!item) {
+      return
+    }
+    modal.confirm({
+      title: '确认恢复该信息？',
+      content: '恢复后，其他用户将可以查看该信息',
+      okText: '确认',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          const { data } = await api.post<ItemDetail>(
+            `/items/${item.id}/reopen`,
+          )
+          setItem(data)
+          onChanged?.()
+          message.success('已恢复展示')
+        } catch (requestError) {
+          message.error(getApiErrorMessage(requestError, '操作失败'))
         }
       },
     })
@@ -368,23 +416,45 @@ function ItemDetailModal({
                   )}
                 {isOwner && item.status !== 'CLOSED' && (
                   <>
-                    <Button
-                      icon={<EditOutlined />}
-                      onClick={() => {
-                        onClose()
-                        navigate(`/items/${item.id}/edit`)
-                      }}
-                    >
-                      编辑
-                    </Button>
-                    <Button
-                      danger
-                      icon={<StopOutlined />}
-                      onClick={closeItem}
-                    >
-                      关闭
-                    </Button>
+                    {item.type === 'LOST' &&
+                      item.status === 'OPEN' && (
+                        <Button
+                          type="primary"
+                          onClick={resolveItem}
+                        >
+                          已找回
+                        </Button>
+                      )}
+                    {item.status === 'OPEN' && (
+                      <Button
+                        icon={<EditOutlined />}
+                        onClick={() => {
+                          onClose()
+                          navigate(`/items/${item.id}/edit`, {
+                            state: {
+                              from: `${location.pathname}${location.search}`,
+                            },
+                          })
+                        }}
+                      >
+                        编辑
+                      </Button>
+                    )}
+                    {item.status !== 'RESOLVED' && (
+                      <Button
+                        danger
+                        icon={<StopOutlined />}
+                        onClick={closeItem}
+                      >
+                        关闭
+                      </Button>
+                    )}
                   </>
+                )}
+                {isOwner && item.status === 'CLOSED' && (
+                  <Button onClick={reopenItem}>
+                    恢复信息
+                  </Button>
                 )}
               </div>
             </div>
