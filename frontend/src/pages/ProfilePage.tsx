@@ -361,7 +361,7 @@ function ProfilePage() {
               ) : (
                 <div className="profile-empty-state">
                   <Empty
-                    description="还没有发布信息"
+                    description="暂无发布记录"
                     image={Empty.PRESENTED_IMAGE_SIMPLE}
                   />
                 </div>
@@ -370,7 +370,7 @@ function ProfilePage() {
             {activeSection === 'claims' && (
               <ClaimRows
                 claims={submittedClaims}
-                emptyText="还没有发起认领"
+                emptyText="暂无认领记录"
                 mode="mine"
                 onOpen={(claimId) => navigate(`/claims/${claimId}`)}
               />
@@ -379,7 +379,7 @@ function ProfilePage() {
             {activeSection === 'received' && (
               <ClaimRows
                 claims={receivedClaims}
-                emptyText="还没有收到申请"
+                emptyText="暂无审核记录"
                 mode="received"
                 onOpen={(claimId) => navigate(`/claims/${claimId}`)}
               />
